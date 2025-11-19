@@ -1,0 +1,1 @@
+{"timestamp":"2025-11-13T10:45:05.413895","level":"INFO","logger_name":"test","message":"测试日志","module":"logger","function":"info","line_number":315,"thread_id":140174183906176,"process_id":1935,"custom_fields":{"taskName":null},"exception_info":null,"execution_time":null}

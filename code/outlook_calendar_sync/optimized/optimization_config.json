@@ -1,0 +1,116 @@
+{
+  "app": {
+    "name": "Outlook Calendar Sync Optimized",
+    "version": "2.0.0",
+    "environment": "production",
+    "debug": false
+  },
+  
+  "logging": {
+    "level": "INFO",
+    "format": "json",
+    "file_path": "logs/calendar_sync.log",
+    "max_file_size_mb": 100,
+    "backup_count": 5,
+    "enable_performance_logging": true
+  },
+  
+  "optimization": {
+    "metrics_interval": 10,
+    "memory_threshold": 512,
+    "max_connections": 20,
+    "connection_timeout": 30,
+    "max_retries": 3,
+    "database_path": "calendar_sync.db",
+    "db_pool_size": 10,
+    "query_cache_size": 100,
+    "max_workers": 10,
+    "thread_pool_size": 20,
+    "task_queue_size": 1000,
+    "circuit_breaker_threshold": 5,
+    "backoff_factor": 2.0,
+    "default_timeout": 30,
+    "max_timeout": 300,
+    "batch_size": 50,
+    "caldav_timeout": 60
+  },
+  
+  "outlook": {
+    "application": "Outlook",
+    "default_calendar_folder": "日历",
+    "sync_interval_minutes": 15,
+    "timeout_seconds": 60
+  },
+  
+  "caldav": {
+    "server_url": "https://caldav.example.com",
+    "username": "your_username",
+    "password": "your_password",
+    "calendar_name": "My Calendar",
+    "ssl_verify": true
+  },
+  
+  "performance_monitoring": {
+    "enabled": true,
+    "metrics_collection_interval": 10,
+    "memory_threshold_mb": 512,
+    "cpu_threshold_percent": 80,
+    "enable_performance_alerts": true,
+    "enable_detailed_profiling": false,
+    "metrics_retention_hours": 24
+  },
+  
+  "network_optimization": {
+    "connection_pool_size": 20,
+    "connection_timeout": 30,
+    "max_retries": 3,
+    "backoff_factor": 2.0,
+    "retry_delay": 1.0,
+    "enable_keep_alive": true,
+    "keep_alive_interval": 30,
+    "enable_compression": true
+  },
+  
+  "database_optimization": {
+    "connection_pool_size": 10,
+    "query_cache_size": 100,
+    "enable_query_analysis": true,
+    "auto_optimize_indexes": true,
+    "vacuum_interval_hours": 24,
+    "enable_wal_mode": true,
+    "synchronous": "NORMAL",
+    "cache_size": 10000
+  },
+  
+  "concurrent_processing": {
+    "max_workers": 10,
+    "thread_pool_size": 20,
+    "task_queue_size": 1000,
+    "enable_work_stealing": true,
+    "task_timeout_seconds": 300,
+    "worker_timeout_seconds": 600,
+    "enable_priority_queue": false
+  },
+  
+  "error_recovery": {
+    "max_retries": 3,
+    "circuit_breaker_threshold": 5,
+    "circuit_breaker_timeout": 60,
+    "failover_enabled": true,
+    "resource_cleanup_enabled": true,
+    "enable_degraded_mode": true,
+    "error_log_retention_days": 30
+  },
+  
+  "alerting": {
+    "enabled": true,
+    "email_notifications": false,
+    "log_notifications": true,
+    "performance_alerts": {
+      "memory_usage_threshold": 80,
+      "cpu_usage_threshold": 85,
+      "response_time_threshold": 5000,
+      "error_rate_threshold": 0.05
+    }
+  }
+}

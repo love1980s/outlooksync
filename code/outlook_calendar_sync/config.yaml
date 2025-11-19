@@ -1,0 +1,485 @@
+# Outlook日历同步系统配置文件
+# 支持Windows服务和CalDAV同步的完整配置
+
+# =============================================================================
+# 应用基本配置 (AppConfig)
+# =============================================================================
+app:
+  name: "OutlookCalendarSync"
+  version: "1.0.0"
+  debug: false
+  environment: "production"  # development, production, testing
+  
+  # 服务模式
+  mode: "service"  # service, standalone, both
+  
+  # Windows服务配置
+  windows_service:
+    enabled: true               # 启用Windows服务
+    service_name: "OutlookCalendarSync"
+    display_name: "Outlook Calendar Sync Service"
+    description: "Outlook日历同步服务，支持CalDAV协议和Windows服务管理"
+    
+    # 服务启动配置
+    startup: "automatic"        # automatic, manual, disabled
+    recovery:
+      first_failure: "restart"  # restart, reboot, run_program, none
+      second_failure: "restart"
+      subsequent_failures: "restart"
+      restart_delay: 60         # 重启延迟(秒)
+      reset_period: 600         # 重置计数器(秒)
+    
+    # 进程配置
+    process:
+      max_restart_attempts: 5   # 最大重启次数
+      restart_delay: 30         # 重启延迟(秒)
+      kill_timeout: 30          # 强制关闭超时(秒)
+    
+    # 运行目录配置
+    working_directory: ""       # 工作目录，空为安装目录
+    executable_path: ""         # 可执行文件路径，空为默认
+
+# =============================================================================
+# Windows服务监控和健康检查配置
+# =============================================================================
+monitoring:
+  # 资源监控
+  resources:
+    enabled: true             # 启用资源监控
+    collect_interval: 15      # 收集间隔(秒)
+    
+    # CPU监控
+    cpu:
+      enabled: true
+      threshold: 80           # CPU使用率阈值(%)
+      critical_threshold: 95  # 严重阈值(%)
+      check_duration: 30      # 检查持续时间(秒)
+    
+    # 内存监控
+    memory:
+      enabled: true
+      threshold: 80           # 内存使用率阈值(%)
+      critical_threshold: 90  # 严重阈值(%)
+      max_mb: 2048            # 最大内存使用(MB)
+    
+    # 磁盘监控
+    disk:
+      enabled: true
+      threshold: 90           # 磁盘使用率阈值(%)
+      critical_threshold: 95  # 严重阈值(%)
+      paths:                  # 监控路径
+        - "C:\\"
+        - "logs/"
+        - "data/"
+  
+  # 进程监控
+  process:
+    enabled: true             # 启用进程监控
+    health_check_interval: 30 # 健康检查间隔(秒)
+    max_restart_count: 5      # 最大重启次数
+    restart_cooldown: 300     # 重启冷却时间(秒)
+  
+  # 自动恢复配置
+  auto_recovery:
+    enabled: true             # 启用自动恢复
+    strategies:
+      - name: "restart_service" # 重启服务
+        condition: "health_check_failed"
+        delay: 30             # 延迟时间(秒)
+      - name: "restart_process" # 重启进程
+        condition: "high_memory"
+        delay: 60
+      - name: "cleanup_logs"    # 清理日志
+        condition: "disk_full"
+        delay: 10
+
+# =============================================================================
+# 健康检查服务器配置
+# =============================================================================
+health_check:
+  enabled: true               # 启用健康检查服务器
+  
+  # 服务器配置
+  server:
+    host: "localhost"         # 绑定地址
+    port: 8000                # 绑定端口
+    workers: 1                # 工作进程数
+    access_log: false         # 禁用访问日志
+    log_level: "WARNING"      # 日志级别
+    timeout: 30               # 请求超时(秒)
+  
+  # 健康检查端点
+  endpoints:
+    # 基本健康检查
+    health:
+      path: "/health"         # 健康检查路径
+      method: "GET"           # HTTP方法
+      description: "基本健康检查"
+      checks:                 # 检查项
+        - "database"
+        - "disk_space"
+        - "memory"
+        - "service_status"
+    
+    # 系统指标
+    metrics:
+      path: "/metrics"        # 指标端点路径
+      method: "GET"           # HTTP方法
+      description: "系统指标"
+      format: "prometheus"    # prometheus, json
+    
+    # 就绪检查
+    ready:
+      path: "/ready"          # 就绪检查路径
+      method: "GET"           # HTTP方法
+      description: "服务就绪检查"
+      checks:
+        - "configuration_valid"
+        - "dependencies_ready"
+    
+    # 存活检查
+    live:
+      path: "/live"           # 存活检查路径
+      method: "GET"           # HTTP方法
+      description: "服务存活检查"
+      checks:
+        - "service_running"
+    
+    # 详细信息
+    detailed:
+      path: "/health/detailed" # 详细信息路径
+      method: "GET"           # HTTP方法
+      description: "详细健康信息"
+      checks:
+        - "all"
+  
+  # 检查配置
+  checks:
+    # 数据库连接检查
+    database:
+      enabled: true           # 启用数据库检查
+      timeout: 10             # 检查超时(秒)
+      critical: true          # 关键检查项
+    
+    # 磁盘空间检查
+    disk_space:
+      enabled: true           # 启用磁盘空间检查
+      threshold: 90           # 空间使用率阈值(%)
+      critical_threshold: 95  # 严重阈值(%)
+      paths:                  # 检查路径
+        - "C:\\"
+        - "logs/"
+    
+    # 内存使用检查
+    memory:
+      enabled: true           # 启用内存检查
+      threshold: 80           # 使用率阈值(%)
+      critical_threshold: 90  # 严重阈值(%)
+      max_mb: 2048            # 最大内存使用(MB)
+    
+    # 服务状态检查
+    service_status:
+      enabled: true           # 启用服务状态检查
+      required_processes:     # 必需进程
+        - "outlook_calendar_sync"
+        - "radicale"
+    
+    # 网络连接检查
+    network:
+      enabled: false          # 启用网络连接检查
+      timeout: 5              # 连接超时(秒)
+      test_hosts:             # 测试主机
+        - "google.com"
+        - "github.com"
+
+# =============================================================================
+# 性能监控配置
+# =============================================================================
+performance_monitoring:
+  enabled: true               # 启用性能监控
+  
+  # 指标收集
+  metrics:
+    collection_interval: 15   # 收集间隔(秒)
+    retention_days: 7         # 数据保留天数
+    
+    # 收集的指标
+    collect:
+      - "cpu_usage"           # CPU使用率
+      - "memory_usage"        # 内存使用率
+      - "disk_usage"          # 磁盘使用率
+      - "network_io"          # 网络I/O
+      - "process_count"       # 进程数量
+      - "thread_count"        # 线程数量
+      - "uptime"              # 运行时间
+      - "request_count"       # 请求数量
+      - "error_count"         # 错误数量
+  
+  # 性能日志
+  performance_logging:
+    enabled: true             # 启用性能日志
+    slow_request_threshold: 1.0 # 慢请求阈值(秒)
+    log_request_timing: true  # 记录请求时间
+    log_memory_usage: true    # 记录内存使用情况
+    log_cpu_usage: true       # 记录CPU使用情况
+  
+  # 告警配置
+  alerts:
+    enabled: false            # 启用告警
+    email:                    # 邮件告警配置
+      enabled: false
+      smtp_server: ""
+      recipients: []
+    webhook:                  # Webhook告警配置
+      enabled: false
+      url: ""
+      timeout: 10
+
+# =============================================================================
+# 日志配置 (Enhanced Logging)
+# =============================================================================
+logging:
+  # 基本配置
+  level: "INFO"               # 日志级别: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "json"              # 日志格式: json, text, structured
+  
+  # 日志文件配置
+  files:
+    main:                     # 主日志文件
+      enabled: true
+      path: "logs"
+      filename: "outlook_calendar_sync.log"
+      max_bytes: 52428800     # 50MB
+      backup_count: 10
+      compress: true          # 压缩旧日志文件
+    
+    error:                    # 错误日志文件
+      enabled: true
+      path: "logs"
+      filename: "error.log"
+      max_bytes: 20971520     # 20MB
+      backup_count: 5
+      level: "ERROR"          # 记录ERROR及以上级别
+    
+    service:                  # 服务日志文件
+      enabled: true
+      path: "logs"
+      filename: "service.log"
+      max_bytes: 20971520     # 20MB
+      backup_count: 5
+    
+    health:                   # 健康检查日志文件
+      enabled: true
+      path: "logs"
+      filename: "health.log"
+      max_bytes: 10485760     # 10MB
+      backup_count: 3
+    
+    audit:                    # 审计日志文件
+      enabled: false
+      path: "logs"
+      filename: "audit.log"
+      max_bytes: 52428800     # 50MB
+      backup_count: 20
+  
+  # 控制台输出
+  console:
+    enabled: true
+    level: "INFO"             # 控制台日志级别
+    colors: true              # 启用颜色输出
+    format: "text"            # 控制台使用文本格式
+  
+  # 结构化日志配置
+  structured:
+    enabled: true             # 启用结构化日志(JSON格式)
+    include_extra: true       # 包含额外字段
+    include_trace: true       # 包含跟踪信息
+    include_user: true        # 包含用户信息(如果适用)
+  
+  # 日志轮转配置
+  rotation:
+    enabled: true             # 启用日志轮转
+    when: "midnight"          # 轮转时间: midnight, H, M
+    interval: 1               # 轮转间隔(天/小时/分钟)
+    backup_at_start: true     # 启动时备份现有日志
+  
+  # 安全配置
+  security:
+    filter_sensitive: true    # 过滤敏感信息
+    mask_passwords: true      # 掩码密码
+    mask_tokens: true         # 掩码令牌
+    mask_secrets: true        # 掩码密钥
+    blocked_keywords:         # 敏感关键词列表
+      - "password"
+      - "token"
+      - "secret"
+      - "key"
+      - "credential"
+      - "client_secret"
+  
+  # 性能监控
+  performance:
+    enabled: true             # 启用性能日志
+    slow_request_threshold: 1.0 # 慢请求阈值(秒)
+    log_request_timing: true  # 记录请求时间
+    log_memory_usage: true    # 记录内存使用情况
+    log_cpu_usage: true       # 记录CPU使用情况
+    metrics_interval: 60      # 指标记录间隔(秒)
+  
+  # Windows服务特定日志
+  windows_service:
+    event_log:               # Windows事件日志
+      enabled: true
+      source_name: "OutlookCalendarSync"
+      log_name: "Application"
+    
+    service_status:          # 服务状态日志
+      enabled: true
+      log_start_stop: true   # 记录启动/停止
+      log_state_changes: true # 记录状态变化
+      log_recovery_actions: true # 记录恢复操作
+
+# Microsoft Graph API配置
+microsoft_graph:
+  client_id: "${MS_GRAPH_CLIENT_ID}"  # 环境变量替换
+  client_secret: "${MS_GRAPH_CLIENT_SECRET}"
+  tenant_id: "${MS_GRAPH_TENANT_ID}"
+  redirect_uri: "http://localhost:8080/callback"
+  scope:
+    - "https://graph.microsoft.com/Calendars.Read"
+    - "https://graph.microsoft.com/Calendars.ReadWrite"
+    - "https://graph.microsoft.com/User.Read"
+  
+  # API限制配置
+  rate_limit:
+    requests_per_second: 5
+    retry_attempts: 3
+    retry_delay: 1  # 秒
+
+# 本地日历配置 (CalDAV)
+local_calendar:
+  # CalDAV服务器配置
+  server:
+    url: "${CALDAV_SERVER_URL}"
+    username: "${CALDAV_USERNAME}"
+    password: "${CALDAV_PASSWORD}"
+  
+  # 同步配置
+  sync:
+    interval: 300  # 同步间隔（秒）
+    batch_size: 100  # 批量处理大小
+    conflict_resolution: "latest_modified"  # latest_modified, remote_wins, local_wins
+    
+  # 过滤配置
+  filters:
+    include_categories: []  # 包含的类别，空列表表示所有
+    exclude_categories: []  # 排除的类别
+    date_range_days: 365  # 同步日期范围
+
+# 同步策略配置
+sync_strategy:
+  # 同步方向
+  direction: "bi_directional"  # bi_directional, to_microsoft, to_local
+  
+  # 冲突处理
+  conflict_handling:
+    enabled: true
+    strategy: "ask_user"  # ask_user, automatic, manual_merge
+    timeout_seconds: 30
+  
+  # 增量同步
+  incremental_sync:
+    enabled: true
+    max_changes: 1000
+    checkpoint_file: "sync_checkpoint.json"
+
+# 数据库配置
+database:
+  type: "sqlite"  # sqlite, postgresql, mysql
+  path: "data/calendar_sync.db"
+  
+  # 连接池配置
+  pool:
+    min_connections: 1
+    max_connections: 10
+    connection_timeout: 30
+
+# Web界面配置
+web_ui:
+  enabled: true
+  host: "0.0.0.0"
+  port: 8080
+  secret_key: "${WEB_UI_SECRET_KEY}"
+  cors_enabled: true
+  
+  # 认证配置
+  authentication:
+    enabled: true
+    method: "session"  # session, jwt
+    session_timeout: 3600  # 秒
+
+# 通知配置
+notifications:
+  email:
+    enabled: false
+    smtp_server: ""
+    smtp_port: 587
+    username: ""
+    password: ""
+    from_address: ""
+    to_addresses: []
+  
+  # 系统通知
+  system:
+    enabled: true
+    level: "INFO"  # 发送通知的最低日志级别
+
+# 高级配置
+advanced:
+  # 缓存配置
+  cache:
+    enabled: true
+    ttl: 3600  # 缓存生存时间（秒）
+    type: "memory"  # memory, redis, file
+  
+  # 性能监控
+  monitoring:
+    enabled: true
+    metrics_interval: 60  # 秒
+    log_slow_queries: true
+    slow_query_threshold: 1.0  # 秒
+  
+  # 安全配置
+  security:
+    encrypt_secrets: true
+    certificate_verify: true
+    max_login_attempts: 5
+    lockout_duration: 300  # 秒
+
+# 环境特定覆盖
+# 可以为不同环境定义特定的配置值
+environment_overrides:
+  development:
+    app:
+      debug: true
+    logging:
+      level: "DEBUG"
+    web_ui:
+      host: "127.0.0.1"
+      cors_enabled: false
+  
+  testing:
+    app:
+      debug: true
+    database:
+      path: "data/test_calendar_sync.db"
+    web_ui:
+      enabled: false
+  
+  production:
+    logging:
+      level: "WARNING"
+    notifications:
+      system:
+        enabled: true
+        level: "ERROR"
