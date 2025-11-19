@@ -1,0 +1,12 @@
+# Minimal dependencies for M365 Calendar Sync - Core functionality only
+pywin32>=305
+icalendar>=5.0.11
+python-dateutil>=2.8.2
+pytz>=2023.3
+requests>=2.31.0
+apscheduler>=3.10.4
+PyYAML>=6.0
+
+# Optional - for advanced features
+radicale>=3.1.8
+sqlalchemy>=2.0.0

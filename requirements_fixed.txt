@@ -1,0 +1,17 @@
+# Core dependencies for M365 Calendar Sync
+pywin32>=305
+icalendar>=5.0.11
+python-dateutil>=2.8.2
+pytz>=2023.3
+requests>=2.31.0
+apscheduler>=3.10.4
+PyYAML>=6.0
+radicale>=3.1.8
+caldav>=0.6.0
+sqlalchemy>=2.0.0
+cryptography>=41.0.0
+colorama>=0.4.6
+
+# Development and testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
