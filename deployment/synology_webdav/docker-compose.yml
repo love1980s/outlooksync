@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+  # WebDAV代理服务
+  webdav-proxy:
+    build: .
+    container_name: synology-webdav-proxy
+    restart: unless-stopped
+    ports:
+      - "8000:8000"  # WebDAV服务端口
+      - "8001:8001"  # Prometheus监控端口
+    volumes:
+      - ./config:/app/config:ro
+      - ./logs:/app/logs
+      - ./cache:/app/cache
+      - ./data:/app/data
+      - /etc/ssl/certs:/etc/ssl/certs:ro
+    environment:
+      - PYTHONPATH=/app
+      - WEBDAV_CONFIG_PATH=/app/config/webdav_proxy.yaml
+      - LOG_LEVEL=INFO
+    networks:
+      - webdav-network
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Redis缓存服务
+  redis:
+    image: redis:7-alpine
+    container_name: synology-webdav-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+      - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - webdav-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Nginx反向代理
+  nginx:
+    image: nginx:alpine
+    container_name: synology-webdav-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./logs/nginx:/var/log/nginx
+      - ./ssl:/etc/nginx/ssl:ro
+    networks:
+      - webdav-network
+    depends_on:
+      - webdav-proxy
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prometheus监控
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: synology-webdav-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - webdav-network
+    depends_on:
+      - webdav-proxy
+
+  # Grafana监控面板
+  grafana:
+    image: grafana/grafana:latest
+    container_name: synology-webdav-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    networks:
+      - webdav-network
+    depends_on:
+      - prometheus
+
+volumes:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  webdav-network:
+    driver: bridge

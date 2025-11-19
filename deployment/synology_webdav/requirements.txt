@@ -1,0 +1,125 @@
+# WebDAV Proxy Core Dependencies
+aiohttp>=3.8.0
+asyncio-mqtt>=0.13.0
+aiofiles>=23.0.0
+
+# Cache and Storage
+redis>=4.5.0
+aioredis>=2.0.0
+diskcache>=5.4.0
+
+# Authentication and Security
+bcrypt>=4.0.0
+PyJWT>=2.8.0
+cryptography>=40.0.0
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.0
+
+# Database
+asyncpg>=0.28.0
+alembic>=1.11.0
+sqlalchemy>=2.0.0
+aiosqlite>=0.19.0
+
+# WebDAV Protocol
+webdav3>=1.7.0
+davlibpy>=1.2.0
+
+# Configuration and Logging
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+loguru>=0.7.0
+python-dotenv>=1.0.0
+
+# Monitoring and Metrics
+prometheus-client>=0.17.0
+psutil>=5.9.0
+
+# HTTP and Networking
+httpx>=0.24.0
+aiohttp-cors>=0.7.0
+aiohttp-session>=2.12.0
+
+# Load Balancing
+consistent-hashing>=0.3.0
+
+# Utilities
+click>=8.1.0
+rich>=13.0.0
+typer>=0.9.0
+python-multipart>=0.0.6
+
+# Testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-mock>=3.11.0
+pytest-cov>=4.1.0
+
+# Development Tools
+black>=23.0.0
+isort>=5.12.0
+flake8>=6.0.0
+mypy>=1.5.0
+
+# AsyncIO Performance
+uvloop>=0.17.0
+orjson>=3.9.0
+
+# Backup and Recovery
+paramiko>=3.3.0
+boto3>=1.28.0
+
+# Rate Limiting
+slowapi>=0.1.0
+
+# JSON Processing
+orjson>=3.9.0
+
+# Time Handling
+python-dateutil>=2.8.0
+
+# Health Checks
+health-check>=0.3.0
+
+# Compression
+zstandard>=0.21.0
+
+# SSL/TLS
+pyOpenSSL>=23.0.0
+
+# Metrics Export
+statsd>=4.0.0
+
+# Message Queue
+celery[redis]>=5.3.0
+kombu>=5.3.0
+
+# Configuration Validation
+cerberus>=1.3.0
+
+# UUID Generation
+uuid-utils>=0.7.0
+
+# Protocol Buffers
+protobuf>=4.21.0
+
+# Data Serialization
+marshmallow>=3.20.0
+
+# Environment Management
+python-decouple>=3.8
+
+# Thread Pool
+concurrent-futures>=3.1.0
+
+# XML Processing
+lxml>=4.9.0
+
+# URL Parsing
+yarl>=1.9.0
+
+# Character Encoding
+chardet>=5.0.0
+
+# Random Generation
+secrets>=1.0.0

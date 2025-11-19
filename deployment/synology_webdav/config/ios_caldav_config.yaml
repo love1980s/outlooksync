@@ -1,0 +1,483 @@
+# iOS CalDAV兼容性配置
+# 专门针对iOS设备优化的CalDAV配置参数
+
+# === 基础CalDAV配置 ===
+caldav_config:
+  # CalDAV服务器基础URL
+  base_url: "https://your-domain.com/webdav/"
+  
+  # Principal URL - iOS设备需要这个来发现日历集合
+  principal_url: "https://your-domain.com/webdav/principals/users/"
+  
+  # 日历主集合 (Calendar Home Set)
+  calendar_home_set: "https://your-domain.com/webdav/calendars/"
+  
+  # 支持的日历组件
+  supported_calendar_components: ["VEVENT", "VTODO"]
+  
+  # 时区支持
+  timezone_support: true
+  default_timezone: "UTC"
+  
+  # iOS特定配置
+  ios_compatibility:
+    # 启用自动调度 (iOS邀请处理必需)
+    calendar_auto_schedule: true
+    
+    # 调度收件箱和发件箱
+    schedule_inbox_url: "https://your-domain.com/webdav/calendars/inbox/"
+    schedule_outbox_url: "https://your-domain.com/webdav/calendars/outbox/"
+    
+    # 调度代理 (server/client/c daemon)
+    schedule_agent: "server"
+    
+    # 日历用户地址集
+    calendar_user_address_set: true
+    
+    # 忙闲时间查询
+    free_busy_enabled: true
+    
+    # iTIP消息支持
+    itip_support: true
+    
+    # 支持的邀请状态
+    supported_invite_states: ["accepted", "declined", "tentative"]
+    
+    # 默认邀请处理方式
+    default_invite_handling: "email"
+
+# === 认证配置 ===
+auth_config:
+  # 支持的认证方式
+  methods:
+    - basic_auth
+    - digest_auth
+    - oauth2
+  
+  # Basic认证设置
+  basic_auth:
+    realm: "Synology WebDAV CalDAV"
+    require_ssl: true
+  
+  # OAuth2设置 (推荐用于企业环境)
+  oauth2:
+    enabled: true
+    client_id: "ios-caldav-client"
+    client_secret: "${OAUTH_CLIENT_SECRET}"
+    authorization_url: "https://your-domain.com/oauth/authorize"
+    token_url: "https://your-domain.com/oauth/token"
+    scope: "calendar read write"
+    
+  # Token设置
+  token:
+    access_token_lifetime: 3600  # 1小时
+    refresh_token_lifetime: 604800  # 7天
+    algorithm: "RS256"
+
+# === SSL/TLS配置 (iOS要求HTTPS) ===
+ssl_config:
+  # 强制HTTPS (iOS 12+必需)
+  require_https: true
+  
+  # SSL证书配置
+  certificate:
+    cert_file: "/etc/ssl/certs/webdav.crt"
+    key_file: "/etc/ssl/private/webdav.key"
+    ca_file: "/etc/ssl/certs/ca-bundle.crt"
+    
+  # TLS版本
+  min_tls_version: "1.2"
+  max_tls_version: "1.3"
+  
+  # 密码套件
+  cipher_suites:
+    - "TLS_AES_256_GCM_SHA384"
+    - "TLS_CHACHA20_POLY1305_SHA256"
+    - "TLS_AES_128_GCM_SHA256"
+    - "ECDHE-RSA-AES256-GCM-SHA384"
+    - "ECDHE-RSA-AES128-GCM-SHA256"
+  
+  # HSTS (HTTP Strict Transport Security)
+  hsts:
+    enabled: true
+    max_age: 31536000  # 1年
+    include_subdomains: true
+    preload: true
+  
+  # 证书验证
+  certificate_verification:
+    verify_client_cert: false  # 对于CalDAV客户端通常不需要
+    allow_self_signed: false
+    check_hostname: true
+
+# === 缓存配置 ===
+cache_config:
+  # 响应缓存
+  response_cache:
+    enabled: true
+    max_size: "256MB"
+    ttl: 3600  # 1小时
+  
+  # ETag缓存
+  etag_cache:
+    enabled: true
+    max_size: "64MB"
+    ttl: 1800  # 30分钟
+  
+  # 元数据缓存
+  metadata_cache:
+    enabled: true
+    max_size: "128MB"
+    ttl: 7200  # 2小时
+  
+  # 同步令牌缓存
+  sync_token_cache:
+    enabled: true
+    max_size: "32MB"
+    ttl: 86400  # 24小时
+
+# === 同步配置 ===
+sync_config:
+  # 同步类型
+  sync_types:
+    - "sync-collection"
+    - "sync-report"
+    - "basic-query"
+  
+  # 增量同步
+  incremental_sync:
+    enabled: true
+    max_changes: 1000
+    sync_token_validation: true
+  
+  # 冲突解决
+  conflict_resolution:
+    strategy: "newer_wins"  # newer_wins, server_wins, client_wins, manual
+    max_conflicts: 10
+    conflict_notification: true
+  
+  # 同步限制
+  sync_limits:
+    max_depth: 10
+    max_results: 100
+    timeout: 300  # 5分钟
+  
+  # 自动同步
+  auto_sync:
+    enabled: true
+    interval: 300  # 5分钟
+    aggressive_mode: false  # iOS优化
+
+# === 日历集合配置 ===
+calendar_collections:
+  # 默认日历
+  default_calendar:
+    name: "Calendar"
+    description: "默认日历"
+    color: "#1a73e8"
+    order: 1
+    read_only: false
+    
+  # 工作日历
+  work_calendar:
+    name: "工作日历"
+    description: "工作相关事件"
+    color: "#ea4335"
+    order: 2
+    read_only: false
+    
+  # 个人日历
+  personal_calendar:
+    name: "个人日历"
+    description: "个人事件"
+    color: "#34a853"
+    order: 3
+    read_only: false
+  
+  # 共享日历 (如果需要)
+  shared_calendars:
+    enabled: true
+    visibility: "private"
+    acl_enabled: true
+
+# === 事件处理配置 ===
+event_handling:
+  # 事件属性支持
+  supported_properties:
+    - "summary"
+    - "description"
+    - "location"
+    - "start"
+    - "end"
+    - "recurrence"
+    - "attendee"
+    - "organizer"
+    - "status"
+    - "priority"
+    - "transparency"
+    - "created"
+    - "last-modified"
+  
+  # 重复事件支持
+  recurrence:
+    enabled: true
+    supported_rules:
+      - "daily"
+      - "weekly"
+      - "monthly"
+      - "yearly"
+      - "by-day"
+      - "by-month"
+      - "by-month-day"
+      - "by-set-pos"
+      - "by-week-no"
+      - "by-year-day"
+    max_instances: 1000
+  
+  # 时区支持
+  timezone:
+    enabled: true
+    preferred_timezones:
+      - "UTC"
+      - "Asia/Shanghai"
+      - "America/New_York"
+      - "Europe/London"
+    fallback_timezone: "UTC"
+  
+  # 邀请处理
+  invitations:
+    enabled: true
+    auto_process: false  # iOS偏好手动处理邀请
+    delivery_method: "email"  # email, server
+    require_response: true
+
+# === WebDAV扩展支持 ===
+webdav_extensions:
+  # 支持的WebDAV方法
+  supported_methods:
+    - "OPTIONS"
+    - "GET"
+    - "HEAD"
+    - "POST"
+    - "PUT"
+    - "DELETE"
+    - "PROPFIND"
+    - "PROPPATCH"
+    - "MKCOL"
+    - "COPY"
+    - "MOVE"
+    - "LOCK"
+    - "UNLOCK"
+  
+  # WebDAV特性
+  dav_features:
+    - "1"  # 基本DAV支持
+    - "2"  # 协议版本2
+    - "3"  # 协议版本3
+    - "access-control"  # ACL支持
+    - "calendar"  # 日历扩展
+    - "calendarserver"  # CalendarServer扩展
+    - "extended-mkcol"  # 扩展MKCOL
+  
+  # 自定义属性
+  custom_properties:
+    enabled: true
+    namespace: "http://calendarserver.org/ns/"
+    properties:
+      - "getctag"
+      - "calendar-color"
+      - "calendar-order"
+      - "schedule-agent"
+      - "schedule-inbox-URL"
+      - "schedule-outbox-URL"
+
+# === 性能优化配置 ===
+performance_config:
+  # 连接池
+  connection_pool:
+    max_connections: 20
+    max_connections_per_host: 5
+    keepalive_timeout: 30
+    connection_timeout: 10
+    read_timeout: 30
+  
+  # 请求限制
+  request_limits:
+    max_request_size: "10MB"
+    max_upload_size: "100MB"
+    rate_limit: 100  # 每分钟请求数
+    burst_limit: 200
+  
+  # 压缩
+  compression:
+    enabled: true
+    min_size: 1024  # 1KB
+    algorithms: ["gzip", "deflate"]
+    level: 6
+  
+  # 预取和预加载
+  prefetch:
+    enabled: true
+    calendar_list_prefetch: true
+    event_details_prefetch: true
+    prefetch_window: 30  # 天数
+
+# === 安全配置 ===
+security_config:
+  # 访问控制
+  access_control:
+    default_acl: "private"
+    owner_only: true
+    group_permissions: false
+    public_access: false
+  
+  # 权限检查
+  permissions:
+    read: true
+    write: true
+    delete: true
+    share: false  # iOS不支持分享
+    manage: false
+  
+  # 安全头
+  security_headers:
+    - "X-Content-Type-Options: nosniff"
+    - "X-Frame-Options: DENY"
+    - "X-XSS-Protection: 1; mode=block"
+    - "Referrer-Policy: strict-origin-when-cross-origin"
+    - "Content-Security-Policy: default-src 'self'"
+  
+  # 速率限制
+  rate_limiting:
+    enabled: true
+    window: 60  # 秒
+    max_requests: 100
+    ban_duration: 300  # 5分钟封禁
+  
+  # 日志和审计
+  logging:
+    enabled: true
+    log_access: true
+    log_authentication: true
+    log_authorizations: true
+    log_changes: true
+
+# === 监控和健康检查 ===
+monitoring_config:
+  # 健康检查
+  health_check:
+    enabled: true
+    endpoint: "/health"
+    timeout: 5
+    interval: 30
+  
+  # 指标收集
+  metrics:
+    enabled: true
+    endpoint: "/metrics"
+    collection_interval: 60
+  
+  # 日志轮转
+  log_rotation:
+    enabled: true
+    max_size: "100MB"
+    max_files: 10
+    compress: true
+  
+  # 告警配置
+  alerting:
+    enabled: false
+    email_recipients: ["admin@your-domain.com"]
+    smtp_server: "smtp.your-domain.com"
+    smtp_port: 587
+
+# === iOS特定优化 ===
+ios_optimizations:
+  # iOS设备识别
+  device_detection:
+    enabled: true
+    user_agent_patterns:
+      - "iPhone"
+      - "iPad"
+      - "iPod"
+      - "iOS"
+  
+  # iOS兼容性设置
+  compatibility_settings:
+    # 禁用一些可能导致iOS问题的特性
+    disable_webdav_locking: true
+    disable_extended_mkcol: false  # iOS需要这个
+    prefer_if_match: true
+    
+    # iOS优化的响应头
+    optimize_for_ios:
+      - "Cache-Control: private, max-age=300"
+      - "ETag: supported"
+      - "Last-Modified: supported"
+    
+    # iOS同步优化
+    ios_sync_optimizations:
+      - "减少PROPFIND深度"
+      - "合并小请求"
+      - "预加载常用日历"
+      - "缓存日历列表"
+  
+  # iOS邀请处理优化
+  ios_invitation_handling:
+    # iOS日历收件箱处理
+    inbox_handling:
+      enabled: true
+      auto_process_external: false  # iOS偏好手动处理
+      deliver_to_organizer: true
+      preserve_original_headers: true
+    
+    # iOS调度消息处理
+    scheduling_messages:
+      enabled: true
+      support_itip: true
+      support_imip: true  # iOS兼容的调度消息
+      timezone_handling: "preserve"
+
+# === 调试和故障排除 ===
+debug_config:
+  # 调试模式
+  debug_mode: false
+  
+  # 详细日志
+  verbose_logging: false
+  
+  # 开发者工具
+  developer_tools:
+    enabled: false
+    api_docs: false
+    sample_data: false
+  
+  # 测试配置
+  testing:
+    enabled: false
+    test_calendar_id: "test-calendar"
+    mock_ios_responses: false
+
+# === 环境特定配置 ===
+environment_configs:
+  # 开发环境
+  development:
+    debug_mode: true
+    ssl_verify: false
+    cache_disabled: true
+    verbose_logging: true
+  
+  # 测试环境
+  testing:
+    debug_mode: true
+    ssl_verify: true
+    test_data_enabled: true
+    mock_services: true
+  
+  # 生产环境
+  production:
+    debug_mode: false
+    ssl_verify: true
+    cache_enabled: true
+    monitoring_enabled: true
+    backup_enabled: true

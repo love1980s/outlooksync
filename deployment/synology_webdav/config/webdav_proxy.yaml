@@ -1,0 +1,157 @@
+# WebDAV Proxy 配置文件
+# 详细配置说明请参考官方文档
+
+# 基础配置
+version: "1.0.0"
+host: "0.0.0.0"
+port: 8000
+debug: false
+workers: 1
+
+# WebDAV配置
+max_request_size: 100
+request_timeout: 30
+socket_read_timeout: 60
+use_backend_auth: false
+temp_dir: "/tmp/webdav"
+static_path: "./static"
+
+# 连接池配置
+connection_pool_size: 100
+connection_pool_per_host: 10
+
+# 数据库配置
+database:
+  url: "sqlite+aiosqlite:///./webdav.db"
+  pool_size: 10
+  max_overflow: 20
+  pool_timeout: 30
+  pool_recycle: 3600
+
+# 缓存配置
+cache:
+  # L1 内存缓存
+  l1_enabled: true
+  l1_max_size: 1000
+  l1_ttl: 300
+  
+  # L2 Redis缓存
+  l2_enabled: true
+  l2_host: "localhost"
+  l2_port: 6379
+  l2_db: 0
+  l2_password: null
+  l2_ttl: 3600
+  l2_max_connections: 50
+  
+  # L3 磁盘缓存
+  l3_enabled: true
+  l3_path: "./cache"
+  l3_max_size: 1073741824  # 1GB
+  l3_ttl: 86400
+
+# 认证配置
+auth:
+  # Basic Auth
+  basic_auth_enabled: true
+  session_timeout: 3600
+  
+  # JWT配置
+  jwt_enabled: true
+  jwt_secret_key: "your-super-secret-jwt-key-change-in-production"
+  jwt_algorithm: "HS256"
+  jwt_access_token_expire_minutes: 30
+  jwt_refresh_token_expire_days: 7
+  
+  # API Key认证
+  api_key_enabled: true
+  
+  # 双因素认证
+  two_factor_enabled: false
+  
+  # 密码策略
+  min_password_length: 8
+  require_uppercase: true
+  require_lowercase: true
+  require_numbers: true
+  require_special_chars: true
+  
+  # 账户锁定
+  max_login_attempts: 5
+  lockout_duration: 1800
+
+# 负载均衡配置
+load_balancer:
+  strategy: "round_robin"
+  health_check_interval: 30
+  health_check_timeout: 5
+  max_retries: 3
+  retry_timeout: 10
+
+# 监控配置
+monitoring:
+  # Prometheus
+  prometheus_enabled: true
+  prometheus_port: 8001
+  
+  # 日志
+  log_level: "INFO"
+  log_file: "/var/log/webdav/webdav.log"
+  log_max_size: 10485760  # 10MB
+  log_backup_count: 5
+  structured_logging: true
+  
+  # 性能监控
+  performance_monitoring: true
+  metrics_interval: 60
+  
+  # 告警
+  alert_enabled: false
+  alert_email: null
+  alert_webhook: null
+
+# 安全配置
+security:
+  # SSL/TLS
+  ssl_enabled: false
+  ssl_cert_path: null
+  ssl_key_path: null
+  ssl_ca_path: null
+  
+  # CORS
+  cors_enabled: false
+  cors_origins: ["*"]
+  
+  # 速率限制
+  rate_limit_enabled: true
+  rate_limit_requests: 100
+  rate_limit_window: 60
+  
+  # IP白名单/黑名单
+  ip_whitelist: []
+  ip_blacklist: []
+
+# 后端服务器配置
+backends:
+  - name: "synology_nas"
+    url: "http://192.168.1.100:5006"
+    username: "admin"
+    password: "admin_password"
+    weight: 1
+    max_connections: 50
+    timeout: 30
+    health_check_url: "/"
+    backup: false
+  
+  - name: "synology_backup"
+    url: "http://192.168.1.101:5006"
+    username: "admin"
+    password: "admin_password"
+    weight: 1
+    max_connections: 50
+    timeout: 30
+    health_check_url: "/"
+    backup: true
+
+# 自定义配置
+custom_config: {}

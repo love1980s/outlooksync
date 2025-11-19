@@ -1,0 +1,174 @@
+# 缓存配置
+# 多级缓存系统配置
+
+# L1 内存缓存配置
+l1_cache:
+  enabled: true
+  max_size: 1000          # 最大缓存条目数
+  ttl: 300               # 缓存过期时间（秒）
+  algorithm: "LRU"       # 缓存算法：LRU, LFU, FIFO
+
+# L2 Redis缓存配置
+l2_cache:
+  enabled: true
+  host: "localhost"
+  port: 6379
+  db: 0
+  password: null
+  ttl: 3600              # 缓存过期时间（秒）
+  max_connections: 50
+  
+  # Redis集群配置（可选）
+  cluster_enabled: false
+  cluster_nodes:
+    - host: "redis-node-1"
+      port: 6379
+    - host: "redis-node-2"
+      port: 6379
+    - host: "redis-node-3"
+      port: 6379
+  
+  # Redis Sentinel配置（用于高可用）
+  sentinel_enabled: false
+  sentinel_nodes:
+    - host: "sentinel-1"
+      port: 26379
+    - host: "sentinel-2"
+      port: 26379
+
+# L3 磁盘缓存配置
+l3_cache:
+  enabled: true
+  path: "./cache"
+  max_size: 1073741824   # 最大缓存大小（字节）- 1GB
+  ttl: 86400             # 缓存过期时间（秒）- 24小时
+  
+  # 压缩配置
+  compression_enabled: true
+  compression_algorithm: "gzip"  # gzip, zstd, lz4
+  
+  # 磁盘空间管理
+  cleanup_on_startup: true
+  auto_cleanup_interval: 3600   # 自动清理间隔（秒）
+  min_free_space: 1073741824   # 最小可用空间（字节）- 1GB
+
+# 缓存策略配置
+cache_strategies:
+  # 文件缓存策略
+  file_cache:
+    enabled: true
+    max_file_size: 10485760     # 最大文件大小（字节）- 10MB
+    allowed_extensions: [".txt", ".pdf", ".doc", ".docx", ".xls", ".xlsx"]
+    exclude_patterns: ["*.tmp", "*.log", "*.cache"]
+  
+  # API缓存策略
+  api_cache:
+    enabled: true
+    cache_successful_responses: true
+    cache_error_responses: false
+    default_ttl: 300            # 默认TTL（秒）
+    
+    # 根据状态码设置不同的TTL
+    status_code_ttl:
+      "200": 3600
+      "301": 86400
+      "302": 3600
+      "304": 3600
+      "404": 300
+      "500": 60
+  
+  # 目录列表缓存策略
+  directory_cache:
+    enabled: true
+    ttl: 300                   # 目录列表缓存时间（秒）
+    max_items: 10000          # 最大缓存目录数量
+    
+  # 预热配置
+  cache_warming:
+    enabled: false
+    warm_paths:
+      - "/webdav/common/"
+      - "/webdav/public/"
+    warm_interval: 3600        # 预热间隔（秒）
+
+# 缓存监控配置
+monitoring:
+  # 性能指标
+  collect_metrics: true
+  metrics_interval: 60         # 指标收集间隔（秒）
+  
+  # 告警阈值
+  alert_thresholds:
+    hit_rate_warning: 0.8      # 命中率告警阈值（80%）
+    hit_rate_critical: 0.6     # 命中率严重阈值（60%）
+    memory_usage_warning: 0.85 # 内存使用率告警阈值（85%）
+    memory_usage_critical: 0.95 # 内存使用率严重阈值（95%）
+
+# 缓存安全配置
+security:
+  # 加密缓存
+  encryption_enabled: false
+  encryption_key: null
+  
+  # 访问控制
+  access_control:
+    enabled: true
+    allowed_users: []          # 空列表表示允许所有用户
+    denied_users: []
+    
+  # 缓存污染防护
+  pollution_protection:
+    enabled: true
+    max_key_length: 256
+    sanitize_keys: true
+
+# 缓存扩展配置
+extensions:
+  # 分布式缓存支持
+  distributed_cache:
+    enabled: false
+    provider: "memcached"      # memcached, redis-cluster
+    servers:
+      - host: "memcached-1"
+        port: 11211
+      - host: "memcached-2"
+        port: 11211
+  
+  # 缓存代理
+  cache_proxy:
+    enabled: false
+    upstream_cache: "http://cache-proxy:8080"
+    
+  # 缓存更新机制
+  cache_invalidation:
+    enabled: true
+    strategy: "time-based"     # time-based, event-based, manual
+    webhook_url: null
+    batch_size: 100
+
+# 缓存测试配置
+testing:
+  # 性能测试
+  benchmark_enabled: false
+  benchmark_duration: 60       # 测试持续时间（秒）
+  concurrent_requests: 10     # 并发请求数
+  
+  # 缓存一致性测试
+  consistency_test:
+    enabled: false
+    test_interval: 300         # 测试间隔（秒）
+
+# 开发环境配置
+development:
+  # 调试模式
+  debug_enabled: false
+  debug_level: "INFO"         # DEBUG, INFO, WARNING, ERROR
+  
+  # 缓存统计
+  detailed_stats: false
+  
+  # 缓存调试信息
+  debug_info:
+    show_cache_keys: false
+    show_cache_ttl: false
+    show_memory_usage: false

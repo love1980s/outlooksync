@@ -1,0 +1,609 @@
+{
+  "service": {
+    "name": "WindowsService",
+    "displayName": "Windows Service Application",
+    "description": "A Windows service application with comprehensive configuration",
+    "version": "2.0.0",
+    "author": "System Administrator",
+    "created": "2025-01-13",
+    "tags": ["windows", "service", "production"]
+  },
+  "paths": {
+    "install": "C:\\Services\\WindowsService",
+    "logs": "C:\\Services\\WindowsService\\Logs",
+    "data": "C:\\Services\\WindowsService\\Data",
+    "temp": "C:\\Services\\WindowsService\\Temp",
+    "backup": "C:\\Services\\WindowsService\\Backup",
+    "config": "C:\\Services\\WindowsService\\config.json",
+    "scripts": "C:\\Services\\WindowsService\\Scripts",
+    "lib": "C:\\Services\\WindowsService\\Lib"
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "json",
+    "maxSize": "100MB",
+    "maxFiles": 10,
+    "rotation": {
+      "enabled": true,
+      "daily": true,
+      "size": "10MB",
+      "compress": true
+    },
+    "targets": [
+      {
+        "type": "file",
+        "path": "C:\\Services\\WindowsService\\Logs\\service.log",
+        "level": "INFO",
+        "format": "text",
+        "rolling": true,
+        "maxSize": "50MB",
+        "maxFiles": 5
+      },
+      {
+        "type": "file",
+        "path": "C:\\Services\\WindowsService\\Logs\\service_detailed.log",
+        "level": "DEBUG",
+        "format": "json",
+        "rolling": true,
+        "maxSize": "100MB",
+        "maxFiles": 3
+      },
+      {
+        "type": "eventlog",
+        "level": "WARNING",
+        "source": "WindowsService",
+        "logName": "Application",
+        "maxEntries": 1000
+      }
+    ],
+    "filters": {
+      "excludePatterns": [
+        "DEBUG: Processing routine request",
+        "INFO: Heartbeat check"
+      ],
+      "includePatterns": [
+        "ERROR",
+        "CRITICAL",
+        "WARNING: Security"
+      ]
+    }
+  },
+  "runtime": {
+    "startupTimeout": 30,
+    "shutdownTimeout": 30,
+    "healthCheckInterval": 30,
+    "maxMemoryUsage": "512MB",
+    "maxCpuUsage": 50,
+    "maxThreads": 10,
+    "threadPoolSize": 5,
+    "workingDirectory": "C:\\Services\\WindowsService",
+    "environment": {
+      "PATH": "%PATH%;C:\\Services\\WindowsService\\Lib",
+      "TEMP": "C:\\Services\\WindowsService\\Temp",
+      "TMP": "C:\\Services\\WindowsService\\Temp",
+      "ASPNETCORE_ENVIRONMENT": "Production",
+      "DOTNET_PRINT_TELEMETRY_MESSAGE": "false"
+    },
+    "processSettings": {
+      "enableProcessMonitoring": true,
+      "processCheckInterval": 60,
+      "restartOnFailure": true,
+      "maxRestartAttempts": 3,
+      "restartDelay": 30
+    }
+  },
+  "database": {
+    "enabled": false,
+    "type": "sqlite",
+    "connectionString": "Data Source=C:\\Services\\WindowsService\\Data\\service.db;Cache=Shared;",
+    "poolSize": 10,
+    "timeout": 30,
+    "retryAttempts": 3,
+    "retryDelay": 5000,
+    "backup": {
+      "enabled": true,
+      "schedule": "0 2 * * *",
+      "retention": 30,
+      "compress": true
+    },
+    "maintenance": {
+      "autoVacuum": true,
+      "optimizeInterval": 86400
+    }
+  },
+  "database_alternatives": {
+    "sqlserver": {
+      "enabled": false,
+      "connectionString": "Server=localhost;Database=WindowsServiceDb;Integrated Security=true;TrustServerCertificate=true;",
+      "poolSize": 20,
+      "timeout": 30,
+      "commandTimeout": 60,
+      "encryption": "required",
+      "multiSubnetFailover": true
+    },
+    "postgresql": {
+      "enabled": false,
+      "connectionString": "Host=localhost;Database=windowsservice;Username=service_user;Password=secure_password;SSL Mode=Require;Trust Server Certificate=true;",
+      "poolSize": 15,
+      "timeout": 30,
+      "ssl": true,
+      "connectionLifetime": 300
+    },
+    "mysql": {
+      "enabled": false,
+      "connectionString": "Server=localhost;Database=windowsservice;Uid=service_user;Pwd=secure_password;SslMode=Required;",
+      "poolSize": 15,
+      "timeout": 30,
+      "charset": "utf8mb4",
+      "ssl": true
+    }
+  },
+  "network": {
+    "enabled": false,
+    "port": 8080,
+    "ipAddress": "0.0.0.0",
+    "ssl": {
+      "enabled": false,
+      "certificatePath": "C:\\Services\\WindowsService\\Cert\\server.crt",
+      "privateKeyPath": "C:\\Services\\WindowsService\\Cert\\server.key",
+      "certificatePassword": "",
+      "protocols": ["TLS1.2", "TLS1.3"],
+      "ciphers": "HIGH:!aNULL:!MD5"
+    },
+    "cors": {
+      "enabled": false,
+      "origins": ["https://localhost", "https://app.company.com"],
+      "methods": ["GET", "POST", "PUT", "DELETE"],
+      "headers": ["Content-Type", "Authorization"],
+      "credentials": true
+    },
+    "rateLimiting": {
+      "enabled": true,
+      "requestsPerMinute": 1000,
+      "burstLimit": 100,
+      "exemptPaths": ["/health", "/metrics"]
+    },
+    "endpoints": {
+      "health": {
+        "enabled": true,
+        "path": "/health",
+        "requireAuth": false,
+        "responseFormat": "json"
+      },
+      "metrics": {
+        "enabled": true,
+        "path": "/metrics",
+        "requireAuth": false,
+        "exposePerformanceCounters": true
+      },
+      "status": {
+        "enabled": true,
+        "path": "/status",
+        "requireAuth": false
+      }
+    }
+  },
+  "security": {
+    "encryption": {
+      "enabled": false,
+      "algorithm": "AES256",
+      "keyRotation": 365,
+      "keyStorePath": "C:\\Services\\WindowsService\\Security\\keystore.jks",
+      "keyPassword": "",
+      "keyAlias": "service_key"
+    },
+    "authentication": {
+      "enabled": false,
+      "method": "windows",
+      "ldap": {
+        "enabled": false,
+        "server": "ldap.company.com",
+        "port": 389,
+        "useSSL": false,
+        "baseDN": "DC=company,DC=com",
+        "bindDN": "CN=Service Account,OU=Service Accounts,DC=company,DC=com",
+        "bindPassword": "",
+        "searchFilter": "(sAMAccountName={0})",
+        "searchScope": "Subtree"
+      },
+      "database": {
+        "enabled": false,
+        "connectionString": "",
+        "userTable": "Users",
+        "passwordColumn": "PasswordHash",
+        "saltColumn": "Salt",
+        "algorithm": "bcrypt",
+        "rounds": 12
+      }
+    },
+    "authorization": {
+      "enabled": false,
+      "roles": {
+        "admin": ["*"],
+        "operator": ["read", "write", "restart"],
+        "user": ["read"]
+      },
+      "policies": [
+        {
+          "name": "ServiceManagement",
+          "actions": ["read", "write", "restart"],
+          "resources": ["service:*"],
+          "effect": "allow",
+          "conditions": {
+            "TimeRange": "06:00-22:00"
+          }
+        }
+      ]
+    },
+    "auditing": {
+      "enabled": true,
+      "level": "standard",
+      "retention": 2555,
+      "targets": [
+        {
+          "type": "file",
+          "path": "C:\\Services\\WindowsService\\Logs\\audit.log",
+          "format": "json",
+          "rotation": "daily",
+          "maxFiles": 30
+        },
+        {
+          "type": "database",
+          "enabled": false,
+          "table": "AuditLog",
+          "partitionByDate": true
+        }
+      ],
+      "includeDetails": false,
+      "maskSensitiveData": true
+    },
+    "networkSecurity": {
+      "enableFirewallRules": false,
+      "allowedPorts": [8080, 8443],
+      "blockedIPs": [],
+      "allowedIPs": ["127.0.0.1", "192.168.1.0/24"],
+      "requestSizeLimit": "10MB",
+      "connectionTimeout": 30000
+    }
+  },
+  "monitoring": {
+    "metrics": {
+      "enabled": true,
+      "endpoint": "/metrics",
+      "auth": false,
+      "format": "prometheus",
+      "retention": "7d"
+    },
+    "performanceCounters": {
+      "enabled": true,
+      "counters": [
+        "Processor",
+        "Memory",
+        "Disk",
+        "Network",
+        "Process",
+        "Thread",
+        "Handle"
+      ],
+      "collectionInterval": 60,
+      "exportFormat": "prometheus"
+    },
+    "alerting": {
+      "enabled": false,
+      "channels": {
+        "email": {
+          "enabled": false,
+          "smtpServer": "smtp.company.com",
+          "port": 587,
+          "useSSL": true,
+          "username": "",
+          "password": "",
+          "fromAddress": "noreply@company.com",
+          "recipients": ["admin@company.com"]
+        },
+        "webhook": {
+          "enabled": false,
+          "url": "https://alerts.company.com/webhook",
+          "timeout": 10000,
+          "retryAttempts": 3,
+          "headers": {
+            "Authorization": "Bearer your_token_here",
+            "Content-Type": "application/json"
+          }
+        },
+        "snmp": {
+          "enabled": false,
+          "host": "snmp.company.com",
+          "port": 162,
+          "community": "public",
+          "trapOid": "1.3.6.1.4.1.12345"
+        }
+      },
+      "thresholds": {
+        "cpuPercent": 80,
+        "memoryMB": 1024,
+        "diskPercent": 90,
+        "responseTime": 5000,
+        "errorRate": 5,
+        "connectionCount": 1000
+      },
+      "escalation": {
+        "enabled": true,
+        "levels": [
+          {
+            "level": 1,
+            "delay": 0,
+            "channels": ["email"],
+            "repeatInterval": 300
+          },
+          {
+            "level": 2,
+            "delay": 900,
+            "channels": ["email", "webhook"],
+            "repeatInterval": 1800
+          }
+        ]
+      }
+    },
+    "healthChecks": {
+      "enabled": true,
+      "interval": 30,
+      "timeout": 10,
+      "retries": 3,
+      "checks": [
+        {
+          "name": "ServiceProcess",
+          "type": "process",
+          "config": {
+            "processName": "WindowsService.exe",
+            "expectedStatus": "running"
+          }
+        },
+        {
+          "name": "DiskSpace",
+          "type": "disk",
+          "config": {
+            "drive": "C:",
+            "minFreeSpaceGB": 1,
+            "warningPercent": 85
+          }
+        },
+        {
+          "name": "MemoryUsage",
+          "type": "memory",
+          "config": {
+            "maxUsageMB": 512,
+            "warningPercent": 80
+          }
+        },
+        {
+          "name": "NetworkConnectivity",
+          "type": "network",
+          "config": {
+            "host": "localhost",
+            "port": 8080,
+            "timeout": 5000
+          }
+        }
+      ]
+    },
+    "logging": {
+      "enabled": true,
+      "metrics": {
+        "logLevel": "INFO",
+        "maxSize": "50MB",
+        "rotation": "size",
+        "maxFiles": 5
+      },
+      "performance": {
+        "trackProcessingTime": true,
+        "trackMemoryUsage": true,
+        "trackThreadCount": true
+      }
+    }
+  },
+  "features": {
+    "autoStart": true,
+    "autoRestart": true,
+    "restartOnFailure": true,
+    "restartDelay": 30,
+    "maxRestartAttempts": 3,
+    "logRotation": true,
+    "healthChecks": true,
+    "performanceMonitoring": true,
+    "backupOnUpgrade": true,
+    "rollingUpdate": false,
+    "canaryDeployment": false,
+    "blueGreenDeployment": false,
+    "featureFlags": {
+      "enableNewAPI": false,
+      "enableAdvancedLogging": true,
+      "enablePerformanceOptimization": true
+    }
+  },
+  "advanced": {
+    "threading": {
+      "maxThreads": 10,
+      "threadPoolSize": 5,
+      "minThreads": 2,
+      "threadTimeout": 300000,
+      "enableThreadMetrics": true
+    },
+    "caching": {
+      "enabled": true,
+      "maxSize": 100,
+      "defaultExpiration": 3600,
+      "providers": [
+        {
+          "name": "memory",
+          "type": "inmemory",
+          "maxEntries": 1000,
+          "expiration": 7200
+        },
+        {
+          "name": "disk",
+          "type": "file",
+          "path": "C:\\Services\\WindowsService\\Cache",
+          "maxSize": "100MB",
+          "expiration": 86400
+        }
+      ]
+    },
+    "compression": {
+      "enabled": false,
+      "level": 6,
+      "algorithm": "gzip",
+      "minSize": 1024
+    },
+    "batching": {
+      "enabled": false,
+      "maxBatchSize": 1000,
+      "batchTimeout": 1000,
+      "flushInterval": 10000
+    },
+    "queueing": {
+      "enabled": false,
+      "provider": "memory",
+      "maxQueueSize": 10000,
+      "workerThreads": 4,
+      "retryAttempts": 3,
+      "retryDelay": 5000
+    }
+  },
+  "clustering": {
+    "enabled": false,
+    "clusterSize": 2,
+    "nodeId": "node-1",
+    "discovery": {
+      "type": "static",
+      "nodes": ["node-1:8080", "node-2:8080"]
+    },
+    "loadBalancing": {
+      "algorithm": "round_robin",
+      "healthCheck": true,
+      "circuitBreaker": true
+    },
+    "replication": {
+      "enabled": false,
+      "replicas": 1,
+      "syncInterval": 30000
+    }
+  },
+  "integration": {
+    "messageQueue": {
+      "enabled": false,
+      "provider": "rabbitmq",
+      "connectionString": "amqp://localhost:5672",
+      "exchange": "windowsservice",
+      "queue": "default",
+      "routingKey": "windowsservice.*"
+    },
+    "externalAPIs": {
+      "enabled": false,
+      "apis": [
+        {
+          "name": "MonitoringAPI",
+          "url": "https://monitoring.company.com/api",
+          "auth": {
+            "type": "bearer",
+            "token": ""
+          },
+          "timeout": 30000,
+          "retryAttempts": 3
+        }
+      ]
+    },
+    "webhooks": {
+      "enabled": false,
+      "urls": [
+        {
+          "url": "https://hooks.company.com/service-events",
+          "events": ["service.started", "service.stopped", "service.error"],
+          "auth": {
+            "type": "api_key",
+            "header": "X-API-Key",
+            "value": ""
+          }
+        }
+      ]
+    }
+  },
+  "compliance": {
+    "gdpr": {
+      "enabled": false,
+      "dataRetention": 365,
+      "rightToErasure": true,
+      "dataPortability": true
+    },
+    "audit": {
+      "enabled": true,
+      "retention": 2555,
+      "encryption": true,
+      "signature": true
+    },
+    "certification": {
+      "iso27001": false,
+      "soc2": false,
+      "pci": false,
+      "hipaa": false
+    }
+  },
+  "backup": {
+    "enabled": true,
+    "schedule": "0 2 * * *",
+    "retention": 30,
+    "compression": true,
+    "encryption": false,
+    "destinations": [
+      {
+        "type": "local",
+        "path": "C:\\Services\\WindowsService\\Backup",
+        "enabled": true
+      },
+      {
+        "type": "network",
+        "path": "\\\\backup-server\\windowsservice\\",
+        "enabled": false,
+        "credentials": {
+          "username": "",
+          "password": ""
+        }
+      },
+      {
+        "type": "cloud",
+        "provider": "azure",
+        "container": "windowsservice-backups",
+        "enabled": false,
+        "connectionString": ""
+      }
+    ],
+    "verify": true,
+    "notification": {
+      "enabled": false,
+      "onSuccess": true,
+      "onFailure": true,
+      "email": "admin@company.com"
+    }
+  },
+  "updates": {
+    "enabled": true,
+    "autoUpdate": false,
+    "checkInterval": 86400,
+    "updateChannel": "stable",
+    "rollbackOnFailure": true,
+    "maintenanceWindow": {
+      "enabled": false,
+      "startTime": "02:00",
+      "endTime": "04:00",
+      "timezone": "UTC"
+    },
+    "sources": [
+      {
+        "name": "Official",
+        "url": "https://releases.company.com/windowsservice/",
+        "enabled": true,
+        "verifySignature": true
+      }
+    ]
+  }
+}
