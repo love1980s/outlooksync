@@ -1,0 +1,234 @@
+import logging
+import time
+import hashlib
+import os
+from datetime import datetime, timedelta
+from .outlook_reader import OutlookReader
+from .caldav_client import CalDAVClient
+from .event_mapper import EventMapper
+
+logger = logging.getLogger(__name__)
+
+class SyncEngine:
+    def __init__(self, config):
+        self.config = config
+        self.outlook = OutlookReader(config['outlook']['profile_name'])
+        
+        target_config = config.get('target', {})
+        provider = target_config.get('provider', 'generic')
+        
+        username = target_config.get('username', '')
+        password = target_config.get('password', '')
+        url = target_config.get('caldav_url', '')
+        calendar_name = target_config.get('calendar_name', None)  # Get calendar name from config
+
+        # Auto-configure Google URL if missing
+        if provider == 'google' and not url and username:
+            url = f"https://apidata.googleusercontent.com/caldav/v2/{username}/events"
+            logger.info(f"Auto-configured Google CalDAV URL: {url}")
+
+        self.caldav = CalDAVClient(url, username, password, calendar_name)
+        
+        # Initialize EventMapper
+        # Store state in a 'data' directory relative to the project or config
+        state_file = os.path.join(os.getcwd(), 'sync_state.json')
+        self.mapper = EventMapper(state_file)
+
+    def _calculate_event_hash(self, event) -> str:
+        """Calculate a hash of the event content to detect changes."""
+        # We include fields that we sync
+        data = f"{event.subject}|{event.start}|{event.end}|{event.location}|{event.body}"
+        return hashlib.md5(data.encode('utf-8')).hexdigest()
+
+    def run_sync(self):
+        logger.info("Starting sync cycle...")
+        
+        days_past = self.config['outlook']['sync_days_past']
+        days_future = self.config['outlook']['sync_days_future']
+        
+        if not self.caldav.connect():
+            logger.error("Could not connect to CalDAV, aborting sync.")
+            return
+
+        # 1. Get Outlook events
+        outlook_events = self.outlook.get_events(days_past, days_future)
+        current_outlook_ids = set()
+
+        # 1b. Get Google events (for heuristic matching and deletion)
+        now = datetime.now()
+        start_date = now - timedelta(days=days_past)
+        end_date = now + timedelta(days=days_future)
+        try:
+            google_events_in_window = self.caldav.get_events(start_date, end_date)
+        except Exception as e:
+            logger.error(f"Failed to fetch Google events: {e}")
+            return
+
+        # Build heuristic index using REGEX (avoid vobject parsing)
+        # We extract UID, SUMMARY, DTSTART directly from raw iCalendar data
+        google_event_index = []
+        for ge in google_events_in_window:
+            try:
+                import re
+                from dateutil import parser as date_parser
+                
+                # Extract UID
+                uid_match = re.search(r'UID:(.*?)[\r\n]', ge.data)
+                if not uid_match:
+                    continue
+                g_uid = uid_match.group(1).strip()
+                
+                # Extract SUMMARY
+                summary_match = re.search(r'SUMMARY:(.*?)[\r\n]', ge.data, re.DOTALL)
+                g_subject = summary_match.group(1).strip() if summary_match else ""
+                
+                # Extract DTSTART (might have TZID parameter)
+                # Examples:
+                # DTSTART;TZID="GMT 标准时间":20251121T090000
+                # DTSTART:20251121T090000Z
+                dtstart_match = re.search(r'DTSTART[^:]*:(.*?)[\r\n]', ge.data)
+                if not dtstart_match:
+                    continue
+                    
+                dtstart_str = dtstart_match.group(1).strip()
+                
+                # Try to parse the datetime
+                # Remove timezone info for naive comparison
+                # Format: 20251121T090000 or 20251121T090000Z
+                try:
+                    if 'T' in dtstart_str:
+                        # Parse iCalendar datetime format
+                        dtstart_str_clean = dtstart_str.replace('Z', '')
+                        g_start = datetime.strptime(dtstart_str_clean, '%Y%m%dT%H%M%S')
+                    else:
+                        # Date only
+                        g_start = datetime.strptime(dtstart_str, '%Y%m%d')
+                except:
+                    logger.warning(f"Could not parse dtstart: {dtstart_str}")
+                    continue
+
+                google_event_index.append({
+                    'event': ge,
+                    'subject': g_subject,
+                    'start': g_start,
+                    'uid': g_uid
+                })
+            except Exception as e:
+                logger.warning(f"Skipping Google event for heuristic due to parse error: {e}")
+                continue
+
+        # 2. Process Sync (Create/Update)
+        for o_event in outlook_events:
+            # Use EntryID as the stable ID for Outlook events
+            o_id = o_event.entry_id
+            current_outlook_ids.add(o_id)
+            
+            o_hash = self._calculate_event_hash(o_event)
+            mapping = self.mapper.get_mapping(o_id)
+
+            if mapping:
+                # Event is already mapped, check if it needs update
+                google_uid = mapping['google_uid']
+                stored_hash = mapping.get('subject_hash')
+
+                if o_hash != stored_hash:
+                    logger.info(f"Updating event: {o_event.subject}")
+                    new_uid = self.caldav.update_event(google_uid, o_event)
+                    if new_uid:
+                        # Update succeeded, but UID might have changed (delete+create)
+                        self.mapper.add_mapping(o_id, new_uid, o_hash)
+                else:
+                    # No change
+                    pass
+            else:
+                # New event (or not yet mapped)
+                # Heuristic Check: Do we have an orphaned event in Google?
+                adopted = False
+                for i, g_item in enumerate(google_event_index):
+                    g_subject = g_item['subject']
+                    g_start = g_item['start']
+                    
+                    # Compare Subject
+                    if g_subject != o_event.subject:
+                        continue
+                        
+                    # Compare Start Time (Fuzzy match for timezones)
+                    # Normalize both to naive or aware
+                    o_start = o_event.start
+                    
+                    # Simple check: if diff < 60 seconds
+                    try:
+                        # Handle timezone mismatch
+                        if isinstance(g_start, datetime) and isinstance(o_start, datetime):
+                            if g_start.tzinfo and not o_start.tzinfo:
+                                o_start = o_start.replace(tzinfo=g_start.tzinfo) # Force match
+                            elif not g_start.tzinfo and o_start.tzinfo:
+                                g_start = g_start.replace(tzinfo=o_start.tzinfo)
+                            
+                            diff = abs((g_start - o_start).total_seconds())
+                            if diff < 60:
+                                # MATCH FOUND!
+                                logger.info(f"Adopting orphaned event: {o_event.subject}")
+                                g_uid = g_item['uid']
+                                self.mapper.add_mapping(o_id, g_uid, o_hash)
+                                
+                                # Remove from index so we don't adopt it again
+                                google_event_index.pop(i)
+                                adopted = True
+                                break
+                    except Exception as e:
+                        logger.warning(f"Date comparison failed: {e}")
+                        continue
+                
+                if not adopted:
+                    logger.info(f"Creating new event: {o_event.subject}")
+                    new_uid = self.caldav.add_event(o_event)
+                    if new_uid:
+                        self.mapper.add_mapping(o_id, new_uid, o_hash)
+
+        # 3. Process Deletions
+        # Check for events in our mapping that are NO LONGER in Outlook
+        
+        # Reverse lookup map: Google UID -> Outlook ID
+        google_uid_to_outlook_id = {v['google_uid']: k for k, v in self.mapper.mapping.items()}
+        
+        # We reuse the google_events_in_window fetched earlier
+        # But wait, we modified google_event_index, not the original list?
+        # Actually we need the original list for deletions check.
+        
+        for g_event in google_events_in_window:
+            try:
+                # Get UID safely
+                try:
+                    g_uid = g_event.instance.components[0].get('uid').value
+                except:
+                    # Regex fallback if needed, or skip
+                    import re
+                    match = re.search(r'UID:(.*?)[\r\n]', g_event.data)
+                    if match:
+                        g_uid = match.group(1).strip()
+                    else:
+                        continue
+
+                if g_uid in google_uid_to_outlook_id:
+                    o_id = google_uid_to_outlook_id[g_uid]
+                    
+                    if o_id not in current_outlook_ids:
+                        logger.info(f"Deleting event from Google (not found in Outlook): {g_uid}")
+                        if self.caldav.delete_event(g_uid):
+                            self.mapper.remove_mapping(o_id)
+            except Exception as e:
+                logger.warning(f"Error checking event for deletion: {e}")
+
+        logger.info("Sync cycle completed.")
+
+    def run_loop(self):
+        interval = self.config['sync']['interval_minutes']
+        while True:
+            try:
+                self.run_sync()
+            except Exception as e:
+                logger.error(f"Error in sync loop: {e}")
+            
+            logger.info(f"Sleeping for {interval} minutes...")
+            time.sleep(interval * 60)

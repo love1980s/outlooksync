@@ -1,0 +1,76 @@
+﻿python : 2025-11-21 10:35:14,983 - src.outlook_reader - INFO - Connected to Outlook calendar: Calendar
+所在位置 行:1 字符: 1
++ python test_recurring_fix.py 2>&1 | Out-File -FilePath test_output.tx ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2025-11-21 10:3...endar: Calendar:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2025-11-21 10:35:15,008 - src.outlook_reader - INFO - Fetching events from 11/21/2025 10:35 AM to 11/22/2025 10:35 AM
+2025-11-21 10:35:16,105 - src.outlook_reader - INFO - Found 6 events in Outlook.
+2025-11-21 10:35:22,396 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=False, redirect=None, status=None)) after connection broken by 'MustD
+owngradeError('The server yielded its support for HttpVersion.h3 through the Alt-Svc header while unable to do so. To remediate that issue, either disable HttpVersion.h3 or r
+each out to the server admin.')': /calendar/dav/love1980s@gmail.com/
+2025-11-21 10:35:23,216 - caldav - WARNING - calendar server lacking a feature:
+2025-11-21 10:35:23,216 - caldav - WARNING - current-user-principal property not found
+2025-11-21 10:35:23,217 - caldav - WARNING - assuming https://www.google.com/calendar/dav/love1980s@gmail.com/ is the principal URL
+2025-11-21 10:35:25,104 - src.caldav_client - INFO - Found 12 calendar(s):
+2025-11-21 10:35:25,104 - src.caldav_client - INFO -   [0] 武楠
+2025-11-21 10:35:25,105 - src.caldav_client - INFO -   [1] L
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [2] doit.im -- GMT+08:00
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [3] doit.im -- Asia/Shanghai
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [4] YouTube 共享
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [5] K
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [6] miffy
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [7] Todoist
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [8] VFinity Beijing
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [9] Holidays in China
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [10] 中国节假日
+2025-11-21 10:35:25,106 - src.caldav_client - INFO -   [11] Lenovo
+2025-11-21 10:35:25,107 - src.caldav_client - INFO - Connected to calendar: 'Lenovo'
+2025-11-21 10:35:25,862 - src.caldav_client - INFO - Added event to CalDAV: 智能体接入方案Demo 讨论
+2025-11-21 10:35:25,887 - src.caldav_client - WARNING - Failed to parse event with vobject: 'method' object is not subscriptable. Trying regex fallback.
+2025-11-21 10:35:25,915 - src.caldav_client - INFO - Recovered UID via regex: bc066db6-c682-11f0-99e1-70089473ca60
+=== Testing Recurring Event Sync (Nov 21) ===
+
+Found 6 events on Nov 21:
+
+Subject: 智能体接入方案Demo 讨论
+  Start: 2025-11-21 11:00:00+08:00
+  EntryID: 0000000094A5E72C81698A4CBA58B7EE172B4A050700F8E72FBBE3114942A38678169C01618700000000010D0000F8E72FBBE3114942A38678169C01618700011F5386640000
+  MeetingStatus: 3
+
+Subject: Ai收藏&知识库需求细节沟通
+  Start: 2025-11-21 14:00:00+08:00
+  EntryID: 0000000094A5E72C81698A4CBA58B7EE172B4A050700F8E72FBBE3114942A38678169C01618700000000010D0000F8E72FBBE3114942A38678169C01618700011F5386600000
+  MeetingStatus: 3
+
+Subject: TianXi On-device LLM Model Customization Progress Bi-Weekly
+  Start: 2025-11-21 15:00:00+08:00
+  EntryID: 0000000094A5E72C81698A4CBA58B7EE172B4A050700F8E72FBBE3114942A38678169C01618700000000010D0000F8E72FBBE3114942A38678169C01618700011EF48EC00000_20251121150000
+  MeetingStatus: 3
+
+Subject: 岗位职责沟通
+  Start: 2025-11-21 16:00:00+08:00
+  EntryID: 0000000094A5E72C81698A4CBA58B7EE172B4A050700F8E72FBBE3114942A38678169C01618700000000010D0000F8E72FBBE3114942A38678169C01618700011F5386620000
+  MeetingStatus: 3
+
+Subject: 正在关注: AI中台周会
+  Start: 2025-11-21 16:00:00+08:00
+  EntryID: 0000000094A5E72C81698A4CBA58B7EE172B4A050700F8E72FBBE3114942A38678169C01618700000000010D0000F8E72FBBE3114942A38678169C0161870000E4837E210000_20251121160000
+  MeetingStatus: 3
+
+Subject: 正在关注: PC端智能体3.5.1迭代 daily update
+  Start: 2025-11-21 17:00:00+08:00
+  EntryID: 0000000094A5E72C81698A4CBA58B7EE172B4A050700F8E72FBBE3114942A38678169C01618700000000010D0000F8E72FBBE3114942A38678169C0161870001191F12820000_20251121170000
+  MeetingStatus: 3
+
+
+=== Syncing events to Google Calendar ===
+
+Syncing: 智能体接入方案Demo 讨论
+Traceback (most recent call last):
+  File "C:\outlooktoios\outlooksync\test_recurring_fix.py", line 76, in <module>
+    main()
+  File "C:\outlooktoios\outlooksync\test_recurring_fix.py", line 70, in main
+    print(f"  \u2713 Created with UID: {uid[:50]}...")
+UnicodeEncodeError: 'gbk' codec can't encode character '\u2713' in position 2: illegal multibyte sequence

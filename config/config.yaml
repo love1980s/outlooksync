@@ -1,0 +1,40 @@
+# Outlook to Synology Calendar Sync Configuration
+
+outlook:
+  # Outlook profile name (optional, leave empty for default)
+  profile_name: ""
+  # Sync range in days (past and future)
+  sync_days_past: 7
+  sync_days_future: 30
+
+target:
+  # Service provider: "icloud", "synology", or "google"
+  provider: "google"
+  
+  # iCloud Configuration
+  # URL is usually https://caldav.icloud.com/
+  # caldav_url: "https://caldav.icloud.com/"
+  # username: "your_apple_id@example.com"
+  # App-Specific Password (NOT your main Apple ID password)
+  # Generate at https://appleid.apple.com/
+  # password: "your_app_specific_password"
+
+  # Google Calendar Configuration
+  # Provider: "google"
+  # Use the CalDAV principal URL to access all calendars
+  caldav_url: "https://www.google.com/calendar/dav/love1980s@gmail.com/"
+  username: "love1980s@gmail.com"
+  password: "mrcdaknyfoldlyfq"
+  # Specify the calendar name to sync to (leave empty to use the first available calendar)
+  calendar_name: "Lenovo"
+  
+  # Synology Configuration (Backup)
+  # caldav_url: "https://your-nas-url/caldav/"
+  # username: ""
+  # password: ""
+
+sync:
+  # Sync interval in minutes
+  interval_minutes: 15
+  # Log level (INFO, DEBUG, ERROR)
+  log_level: "INFO"

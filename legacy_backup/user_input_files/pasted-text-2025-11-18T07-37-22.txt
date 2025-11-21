@@ -1,0 +1,57 @@
+PS C:\outlooktoios\code\outlook_calendar_sync> python install_service.py install
+{"timestamp":"2025-11-18T15:30:17.529460","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Starting Windows service installation","module":"install_service","function":"install","line_number":85,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:17.534456","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Installing service dependencies","module":"install_service","function":"_install_dependencies","line_number":365,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:17.537460","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Installing pywin32","module":"install_service","function":"_install_dependencies","line_number":385,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+Looking in indexes: https://pypi.tuna.tsinghua.edu.cn/simple
+Requirement already satisfied: pywin32 in c:\users\love1\appdata\local\programs\python\python311\lib\site-packages (311)
+{"timestamp":"2025-11-18T15:30:19.633638","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Dependencies installed successfully","module":"install_service","function":"_install_dependencies","line_number":390,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.640998","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Default configuration created: C:\\ProgramData\\OutlookCalendarSync\\config\\service_config.json","module":"install_service","function":"_create_configuration","line_number":436,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.643010","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Service script created: C:\\ProgramData\\OutlookCalendarSync\\service_runner.py","module":"install_service","function":"_create_service_script","line_number":469,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.749468","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Windows service created successfully","module":"install_service","function":"_create_windows_service","line_number":508,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.831230","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Service permissions configured","module":"install_service","function":"_configure_service_permissions","line_number":528,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.837228","level":"ERROR","logger_name":"ServiceInstaller.service_installer","message":"Failed to start service: (2, 'StartService', '系统找不到指定的文件。')","module":"install_service","function":"_start_service","line_number":552,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.839228","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Installation verification passed","module":"install_service","function":"_verify_installation","line_number":610,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+{"timestamp":"2025-11-18T15:30:19.858867","level":"INFO","logger_name":"ServiceInstaller.service_installer","message":"Windows service installation completed successfully","module":"install_service","function":"install","line_number":127,"thread_id":93860,"process_id":95148,"custom_fields":{},"exception_info":null,"execution_time":null}
+
+============================================================
+OUTLOOK CALENDAR SYNC SERVICE - INSTALLATION COMPLETE
+============================================================
+Service Name: OutlookCalendarSync
+Display Name: Outlook Calendar Sync Service
+Service Root: C:\ProgramData\OutlookCalendarSync
+Config Directory: C:\ProgramData\OutlookCalendarSync\config
+Log Directory: C:\ProgramData\OutlookCalendarSync\logs
+
+USAGE COMMANDS:
+  Start service:   net start OutlookCalendarSync
+  Stop service:    net stop OutlookCalendarSync
+  Service status:  sc query OutlookCalendarSync
+  View logs:       installer.py logs
+  Health check:    installer.py health
+
+SERVICE ENDPOINTS:
+  Health Check:    http://127.0.0.1:8081/health/
+  Liveness:        http://127.0.0.1:8081/health/live
+  Readiness:       http://127.0.0.1:8081/health/ready
+
+UNINSTALLATION:
+  To uninstall:    python installer.py uninstall
+============================================================
+PS C:\outlooktoios\code\outlook_calendar_sync> net start OutlookCalendarSync
+发生系统错误 2。
+
+系统找不到指定的文件。
+
+PS C:\outlooktoios\code\outlook_calendar_sync> installer.py health
+installer.py : 无法将“installer.py”项识别为 cmdlet、函数、脚本文件或可运行程序的名称。请检查名称的拼写，如果包括路径
+，请确保路径正确，然后再试一次。
+所在位置 行:1 字符: 1
++ installer.py health
++ ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (installer.py:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+PS C:\outlooktoios\code\outlook_calendar_sync> sc query OutlookCalendarSync
+PS C:\outlooktoios\code\outlook_calendar_sync> python main.py --console
+Application error: 'NoneType' object has no attribute 'error'
+PS C:\outlooktoios\code\outlook_calendar_sync>
