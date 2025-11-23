@@ -38,13 +38,35 @@ class OutlookReader:
             logger.info(f"Connected to Outlook calendar: {self.calendar.Name}")
             return True
         except Exception as e:
-            logger.error(f"Failed to connect to Outlook: {e}")
-            return False
+            logger.warning(f"Failed to connect to running Outlook instance: {e}")
+            logger.info("Attempting to launch Outlook...")
+            try:
+                # Try to launch Outlook
+                import os
+                os.startfile("outlook")
+                # Wait for it to start
+                import time
+                time.sleep(10)
+                
+                # Try connecting again
+                outlook = win32com.client.Dispatch("Outlook.Application")
+                self.namespace = outlook.GetNamespace("MAPI")
+                if self.profile_name:
+                    self.namespace.Logon(self.profile_name)
+                else:
+                    self.namespace.Logon()
+                
+                self.calendar = self.namespace.GetDefaultFolder(9)
+                logger.info(f"Connected to Outlook calendar: {self.calendar.Name}")
+                return True
+            except Exception as e2:
+                logger.error(f"Failed to launch and connect to Outlook: {e2}")
+                return False
 
-    def get_events(self, days_past: int = 30, days_future: int = 90) -> List[OutlookEvent]:
+    def get_events(self, days_past: int = 30, days_future: int = 90) -> Optional[List[OutlookEvent]]:
         if not self.calendar:
             if not self.connect():
-                return []
+                return None
 
         events = []
         try:
@@ -126,7 +148,7 @@ class OutlookReader:
 
         except Exception as e:
             logger.error(f"Error fetching events: {e}")
-            return []
+            return None
 
     def add_event(self, event: OutlookEvent) -> bool:
         """

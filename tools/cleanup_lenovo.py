@@ -7,13 +7,15 @@ import yaml
 import logging
 from datetime import datetime
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
-from src.caldav_client import CalDAVClient
+# Add src to path (assuming this script is in tools/ folder, so src is in ../src)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), 'src'))
+from caldav_client import CalDAVClient
 
 logging.basicConfig(level=logging.INFO)
 
 def main():
-    with open('config/config.yaml', 'r', encoding='utf-8') as f:
+    config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config', 'config.yaml')
+    with open(config_path, 'r', encoding='utf-8') as f:
         config = yaml.safe_load(f)
     
     target_config = config.get('target', {})

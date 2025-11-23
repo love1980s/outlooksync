@@ -35,6 +35,6 @@ target:
 
 sync:
   # Sync interval in minutes
-  interval_minutes: 15
+  interval_minutes: 10
   # Log level (INFO, DEBUG, ERROR)
   log_level: "INFO"

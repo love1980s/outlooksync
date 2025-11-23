@@ -52,6 +52,10 @@ class SyncEngine:
 
         # 1. Get Outlook events
         outlook_events = self.outlook.get_events(days_past, days_future)
+        if outlook_events is None:
+            logger.error("Failed to get Outlook events (Outlook might be closed or inaccessible). Aborting sync to prevent data loss.")
+            return
+            
         current_outlook_ids = set()
 
         # 1b. Get Google events (for heuristic matching and deletion)
