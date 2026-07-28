@@ -64,7 +64,6 @@ def main() -> int:
         return mcp_main()
     if args.self_test:
         import caldav
-        import keyring
         import pythoncom
         import win32com.client
         from PySide6 import QtCore
@@ -80,7 +79,7 @@ def main() -> int:
                         "status": "ok",
                         "python": sys.version.split()[0],
                         "qt": QtCore.qVersion(),
-                        "keyring_backend": type(keyring.get_keyring()).__name__,
+                        "credential_store": "portable-json",
                         "caldav_client": (
                             f"{caldav_client_type.__module__}."
                             f"{caldav_client_type.__name__}"

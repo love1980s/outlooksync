@@ -5,16 +5,19 @@ import logging
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 from PySide6.QtCore import QLockFile, QProcess, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QGridLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -47,16 +50,35 @@ logger = logging.getLogger(__name__)
 RESULT_PREFIX = "OUTLOOKSYNC_RESULT="
 
 
+def resource_path(relative: str) -> Path:
+    if getattr(sys, "frozen", False):
+        base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    else:
+        base = Path(__file__).resolve().parent.parent
+    return base / relative
+
+
 def status_icon(color: str) -> QIcon:
-    pixmap = QPixmap(32, 32)
-    pixmap.fill(Qt.transparent)
+    pixmap = QPixmap(str(resource_path("assets/outlooksync-icon-512.png")))
+    pixmap = pixmap.scaled(
+        32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation
+    )
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing)
     painter.setBrush(QColor(color))
     painter.setPen(QColor("#ffffff"))
-    painter.drawEllipse(3, 3, 26, 26)
+    painter.drawEllipse(22, 22, 9, 9)
     painter.end()
     return QIcon(pixmap)
+
+
+def google_caldav_url(username: str) -> str:
+    calendar_id = quote(username.strip(), safe="")
+    return (
+        f"https://apidata.googleusercontent.com/caldav/v2/{calendar_id}/events"
+        if calendar_id
+        else ""
+    )
 
 
 class SettingsDialog(QDialog):
@@ -64,11 +86,65 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.manager = manager
         self.config = manager.load()
+        self.outlook_verified = False
+        self.google_verified_signature: tuple[str, str, str] | None = None
         self.setWindowTitle("OutlookSync 设置")
-        self.setMinimumWidth(520)
-        layout = QFormLayout(self)
+        self.setMinimumSize(640, 460)
+        layout = QVBoxLayout(self)
+        tabs = QTabWidget()
+        layout.addWidget(tabs)
 
         self.profile = QLineEdit(self.config["outlook"].get("profile_name", ""))
+        self.profile.setPlaceholderText("通常留空，使用 Outlook 默认配置文件")
+        self.outlook_status = QLabel("尚未测试")
+        outlook_test = QPushButton("测试 Outlook 连接")
+        outlook_test.clicked.connect(self.test_outlook)
+        outlook_page = QWidget()
+        outlook_layout = QFormLayout(outlook_page)
+        outlook_layout.addRow("Outlook 配置文件（可留空）", self.profile)
+        outlook_layout.addRow("连接状态", self.outlook_status)
+        outlook_layout.addRow(outlook_test)
+        tabs.addTab(outlook_page, "Outlook")
+
+        self.username = QLineEdit(self.config["target"].get("username", ""))
+        self.username.setPlaceholderText("Google 账号，例如 you@example.com")
+        self.password = QLineEdit(self.config["target"].get("password", ""))
+        self.password.setEchoMode(QLineEdit.Password)
+        self.password.setPlaceholderText("Google 应用专用密码，不能使用登录密码")
+        self.password_status = QLabel(
+            "已保存（便携配置明文）"
+            if self.password.text()
+            else "尚未保存，首次设置必须填写"
+        )
+        self.calendar = QComboBox()
+        self.calendar.setEditable(True)
+        current_calendar = self.config["target"].get("calendar_name", "")
+        if current_calendar:
+            self.calendar.addItem(current_calendar)
+        self.url = QLineEdit(self.config["target"].get("caldav_url", ""))
+        self.url.setPlaceholderText("留空时根据 Google 账号自动生成")
+        advanced = QGroupBox("高级设置")
+        advanced.setCheckable(True)
+        advanced.setChecked(bool(self.url.text()))
+        advanced_layout = QFormLayout(advanced)
+        advanced_layout.addRow("CalDAV URL", self.url)
+        self.google_status = QLabel("尚未测试")
+        google_test = QPushButton("测试连接并刷新日历")
+        google_test.clicked.connect(self.test_google)
+        google_page = QWidget()
+        google_layout = QVBoxLayout(google_page)
+        google_form = QFormLayout()
+        google_form.addRow("Google 账号（必填）", self.username)
+        google_form.addRow("应用专用密码（必填）", self.password)
+        google_form.addRow("密码状态", self.password_status)
+        google_form.addRow("目标日历（必填）", self.calendar)
+        google_layout.addLayout(google_form)
+        google_layout.addWidget(advanced)
+        google_layout.addWidget(self.google_status)
+        google_layout.addWidget(google_test)
+        google_layout.addStretch()
+        tabs.addTab(google_page, "Google Calendar")
+
         self.days_past = QSpinBox()
         self.days_past.setRange(0, 3650)
         self.days_past.setValue(int(self.config["outlook"]["sync_days_past"]))
@@ -78,12 +154,6 @@ class SettingsDialog(QDialog):
         self.interval = QSpinBox()
         self.interval.setRange(1, 1440)
         self.interval.setValue(int(self.config["sync"]["interval_minutes"]))
-        self.url = QLineEdit(self.config["target"].get("caldav_url", ""))
-        self.username = QLineEdit(self.config["target"].get("username", ""))
-        self.password = QLineEdit()
-        self.password.setEchoMode(QLineEdit.Password)
-        self.password.setPlaceholderText("留空表示不修改")
-        self.calendar = QLineEdit(self.config["target"].get("calendar_name", ""))
         self.notifications = QCheckBox()
         self.notifications.setChecked(
             bool(self.config["desktop"].get("notifications", True))
@@ -92,26 +162,162 @@ class SettingsDialog(QDialog):
         self.startup.setChecked(
             bool(self.config["desktop"].get("start_with_windows", False))
         )
-
-        layout.addRow("Outlook 配置文件", self.profile)
-        layout.addRow("同步过去天数", self.days_past)
-        layout.addRow("同步未来天数", self.days_future)
-        layout.addRow("同步间隔（分钟）", self.interval)
-        layout.addRow("CalDAV URL", self.url)
-        layout.addRow("用户名", self.username)
-        layout.addRow("应用密码", self.password)
-        layout.addRow("目标日历", self.calendar)
-        layout.addRow("桌面通知", self.notifications)
-        layout.addRow("开机启动", self.startup)
+        data_path = QLabel(str(self.manager.paths.root))
+        data_path.setWordWrap(True)
+        open_data = QPushButton("打开数据目录")
+        open_data.clicked.connect(
+            lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(self.manager.paths.root))
+            )
+        )
+        open_logs = QPushButton("打开日志目录")
+        open_logs.clicked.connect(
+            lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(self.manager.paths.log_dir))
+            )
+        )
+        directory_buttons = QHBoxLayout()
+        directory_buttons.addWidget(open_data)
+        directory_buttons.addWidget(open_logs)
+        directory_buttons.addStretch()
+        software_page = QWidget()
+        software_layout = QFormLayout(software_page)
+        software_layout.addRow("同步过去天数", self.days_past)
+        software_layout.addRow("同步未来天数", self.days_future)
+        software_layout.addRow("同步间隔（分钟）", self.interval)
+        software_layout.addRow("桌面通知", self.notifications)
+        software_layout.addRow("开机启动", self.startup)
+        software_layout.addRow("运行模式", QLabel("便携模式"))
+        software_layout.addRow("数据目录", data_path)
+        software_layout.addRow(directory_buttons)
+        tabs.addTab(software_page, "软件")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Save | QDialogButtonBox.Cancel
         )
+        buttons.button(QDialogButtonBox.Save).setText("保存")
+        buttons.button(QDialogButtonBox.Cancel).setText("取消")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        layout.addRow(buttons)
+        layout.addWidget(buttons)
+
+        self.profile.textChanged.connect(self._invalidate_outlook)
+        for field in (self.username, self.password, self.url):
+            field.textChanged.connect(self._invalidate_google)
+        self.calendar.currentTextChanged.connect(self._invalidate_google)
+
+    def _invalidate_outlook(self) -> None:
+        self.outlook_verified = False
+        self.outlook_status.setText("配置已更改，请重新测试")
+
+    def _google_signature(self) -> tuple[str, str, str]:
+        return (
+            self.username.text().strip(),
+            self.password.text(),
+            self.url.text().strip() or google_caldav_url(self.username.text()),
+        )
+
+    def _invalidate_google(self) -> None:
+        self.google_verified_signature = None
+        self.google_status.setText("配置已更改，请重新测试")
+        self.password_status.setText(
+            "将以明文保存到便携配置"
+            if self.password.text()
+            else "尚未填写"
+        )
+
+    def test_outlook(self) -> None:
+        import pythoncom
+
+        from .outlook_reader import OutlookReader
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        pythoncom.CoInitialize()
+        try:
+            reader = OutlookReader(self.profile.text().strip())
+            if not reader.connect():
+                raise RuntimeError("无法连接经典 Outlook")
+            calendar_name = str(getattr(reader.calendar, "Name", "默认日历"))
+            self.outlook_verified = True
+            self.outlook_status.setText(f"连接成功：{calendar_name}")
+        except Exception as exc:
+            self.outlook_verified = False
+            self.outlook_status.setText("连接失败")
+            QMessageBox.warning(self, "Outlook 连接失败", str(exc))
+        finally:
+            pythoncom.CoUninitialize()
+            QApplication.restoreOverrideCursor()
+
+    def test_google(self) -> None:
+        import caldav
+
+        username, password, url = self._google_signature()
+        if not username or not password:
+            QMessageBox.warning(
+                self,
+                "缺少必填项",
+                "请填写 Google 账号和应用专用密码。",
+            )
+            return
+        if not self.url.text().strip():
+            self.url.setText(url)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            client = caldav.DAVClient(
+                url=url,
+                username=username,
+                password=password,
+                timeout=30,
+            )
+            calendars = client.principal().calendars()
+            if not calendars:
+                raise RuntimeError("账号中没有可用日历")
+            current = self.calendar.currentText().strip()
+            self.calendar.blockSignals(True)
+            self.calendar.clear()
+            for calendar in calendars:
+                self.calendar.addItem(str(calendar.name))
+            if current:
+                index = self.calendar.findText(current)
+                if index >= 0:
+                    self.calendar.setCurrentIndex(index)
+            self.calendar.blockSignals(False)
+            self.google_verified_signature = self._google_signature()
+            self.google_status.setText(f"连接成功，发现 {len(calendars)} 个日历")
+        except Exception as exc:
+            self.google_verified_signature = None
+            self.google_status.setText("连接失败")
+            QMessageBox.warning(self, "Google Calendar 连接失败", str(exc))
+        finally:
+            QApplication.restoreOverrideCursor()
 
     def accept(self) -> None:
+        username, password, url = self._google_signature()
+        calendar_name = self.calendar.currentText().strip()
+        missing = []
+        if not username:
+            missing.append("Google 账号")
+        if not password:
+            missing.append("应用专用密码")
+        if not calendar_name:
+            missing.append("目标日历")
+        if missing:
+            QMessageBox.warning(
+                self,
+                "无法保存",
+                "请先填写：" + "、".join(missing),
+            )
+            return
+        if not self.outlook_verified:
+            QMessageBox.warning(self, "无法保存", "请先测试 Outlook 连接。")
+            return
+        if self.google_verified_signature != self._google_signature():
+            QMessageBox.warning(
+                self,
+                "无法保存",
+                "请先测试 Google Calendar 连接。",
+            )
+            return
         patch = {
             "outlook": {
                 "profile_name": self.profile.text().strip(),
@@ -119,9 +325,11 @@ class SettingsDialog(QDialog):
                 "sync_days_future": self.days_future.value(),
             },
             "target": {
-                "caldav_url": self.url.text().strip(),
-                "username": self.username.text().strip(),
-                "calendar_name": self.calendar.text().strip(),
+                "provider": "google",
+                "caldav_url": url,
+                "username": username,
+                "password": password,
+                "calendar_name": calendar_name,
             },
             "sync": {"interval_minutes": self.interval.value()},
             "desktop": {
@@ -129,9 +337,6 @@ class SettingsDialog(QDialog):
                 "start_with_windows": self.startup.isChecked(),
             },
         }
-        password = self.password.text()
-        if password:
-            patch["target"]["password"] = password
         self.manager.update(patch)
         set_start_with_windows(self.startup.isChecked())
         super().accept()
@@ -441,6 +646,7 @@ def run_desktop() -> int:
     setup_logging(paths.log_dir)
     app = QApplication(sys.argv)
     app.setApplicationName("OutlookSync")
+    app.setWindowIcon(QIcon(str(resource_path("assets/outlooksync.ico"))))
     app.setQuitOnLastWindowClosed(False)
     if not QSystemTrayIcon.isSystemTrayAvailable():
         QMessageBox.critical(None, "OutlookSync", "当前桌面不支持系统托盘。")
@@ -452,7 +658,7 @@ def run_desktop() -> int:
         QMessageBox.information(None, "OutlookSync", "OutlookSync 已经在运行。")
         return 0
 
-    credentials = CredentialStore()
+    credentials = CredentialStore(paths)
     config_manager = ConfigManager(paths, credentials)
     config = config_manager.load()
     storage = Storage(paths.database_file)

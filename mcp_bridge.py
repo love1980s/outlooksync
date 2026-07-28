@@ -10,6 +10,16 @@ from src.app_paths import AppPaths
 from src.credential_store import CredentialStore
 
 
+SERVER_VERSION = "0.4.0"
+
+
+def configure_stdio_utf8() -> None:
+    """Use the UTF-8 encoding required by the MCP stdio transport."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="strict")
+
+
 TOOLS = [
     {
         "name": "mail_list_folders",
@@ -173,6 +183,7 @@ def respond(request_id: Any, result: Any = None, error: dict[str, Any] | None = 
 
 
 def main() -> int:
+    configure_stdio_utf8()
     client: LocalApiClient | None = None
     for line in sys.stdin:
         message: dict[str, Any] = {}
@@ -191,7 +202,10 @@ def main() -> int:
                     {
                         "protocolVersion": requested,
                         "capabilities": {"tools": {"listChanged": False}},
-                        "serverInfo": {"name": "outlooksync-mail", "version": "0.3.0"},
+                        "serverInfo": {
+                            "name": "outlooksync-mail",
+                            "version": SERVER_VERSION,
+                        },
                     },
                 )
             elif method == "ping":

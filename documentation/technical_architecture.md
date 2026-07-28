@@ -17,16 +17,18 @@ GUI 不直接调用 Outlook。日历同步按轮次启动独立进程；邮件�
 
 ## 数据与安全
 
-运行数据位于 `%LOCALAPPDATA%\OutlookSync`：
+运行数据位于程序目录旁的 `data`：
 
-- `config.yaml`：非敏感设置。
+- `config.yaml`：设置和 Google 应用专用密码。
+- `credentials.json`：本地 API 令牌。
 - `app.db`：日历映射、运行历史、邮件元数据、审批和审计。
 - `logs/`：轮转日志。
 - `attachments/`：按保留时间清理的临时附件。
 - `runtime.json`：本地 API 端口和进程信息，不包含令牌。
 
-CalDAV 密码和本地 API 令牌存入 Windows Credential Manager。源码运行
-允许从旧 YAML 一次性迁移密码，迁移后从持久配置中删除明文值。
+这是面向单一用户的便携模式：密码和令牌均为明文文件，不适合共享电脑或
+多人可读目录。应用首次运行会尝试读取旧 AppData 配置，但不会继续向
+AppData 写入运行数据。
 
 ## 内部接口
 

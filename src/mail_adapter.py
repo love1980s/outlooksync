@@ -14,6 +14,9 @@ import win32com.client
 MAIL_ITEM_CLASS = 43
 FOLDER_INBOX = 6
 DRAFT_ITEM_TYPE = 0
+INTERNET_MESSAGE_ID_DASL = (
+    "http://schemas.microsoft.com/mapi/proptag/0x1035001E"
+)
 
 
 def encode_message_key(entry_id: str, store_id: str) -> str:
@@ -42,6 +45,28 @@ def _iso(value: Any) -> str | None:
 def _safe_filename(name: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
     return cleaned[:180] or "attachment.bin"
+
+
+def _internet_message_id(item: Any) -> str:
+    try:
+        value = item.PropertyAccessor.GetProperty(INTERNET_MESSAGE_ID_DASL)
+    except Exception:
+        return ""
+    return str(value or "").strip()
+
+
+def _sender_email(item: Any) -> str:
+    value = str(getattr(item, "SenderEmailAddress", "") or "")
+    if str(getattr(item, "SenderEmailType", "")).upper() != "EX":
+        return value
+    try:
+        exchange_user = item.Sender.GetExchangeUser()
+        smtp_address = str(
+            getattr(exchange_user, "PrimarySmtpAddress", "") or ""
+        )
+        return smtp_address or value
+    except Exception:
+        return value
 
 
 class OutlookMailAdapter:
@@ -300,7 +325,7 @@ class OutlookMailAdapter:
             "message_key": encode_message_key(item.EntryID, folder.StoreID),
             "subject": str(getattr(item, "Subject", "")),
             "sender_name": str(getattr(item, "SenderName", "")),
-            "sender_email": str(getattr(item, "SenderEmailAddress", "")),
+            "sender_email": _sender_email(item),
             "received_at": _iso(getattr(item, "ReceivedTime", None)),
             "sent_at": _iso(getattr(item, "SentOn", None)),
             "unread": bool(getattr(item, "UnRead", False)),
@@ -314,4 +339,5 @@ class OutlookMailAdapter:
             "folder_id": folder.EntryID,
             "folder_name": folder.Name,
             "store_id": folder.StoreID,
+            "internet_message_id": _internet_message_id(item),
         }

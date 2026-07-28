@@ -1,0 +1,9 @@
+interface:
+  display_name: "Outlook AI 邮件早晚报"
+  short_description: "生成 Outlook 邮件早报、晚报与待办盘点"
+  default_prompt: "Use $outlook-email-digest to create a concise Chinese Outlook morning briefing."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "outlooksync"
+      description: "Read Outlook mail through the local OutlookSync MCP server."

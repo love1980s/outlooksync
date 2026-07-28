@@ -6,21 +6,11 @@ import yaml
 
 from src.app_paths import AppPaths
 from src.config_manager import ConfigManager
-
-
-class FakeCredentials:
-    def __init__(self):
-        self.values = {}
-
-    def get(self, name):
-        return self.values.get(name)
-
-    def set(self, name, value):
-        self.values[name] = value
+from src.credential_store import CredentialStore
 
 
 class ConfigManagerTests(unittest.TestCase):
-    def test_legacy_password_is_migrated_and_never_written_to_yaml_backup(self):
+    def test_legacy_password_is_migrated_into_portable_yaml(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"
@@ -39,20 +29,44 @@ sync:
 """,
                 encoding="utf-8",
             )
-            credentials = FakeCredentials()
             paths = AppPaths(root=root / "runtime", source_root=source)
-            manager = ConfigManager(paths, credentials)
+            manager = ConfigManager(paths)
             config = manager.load()
 
             self.assertEqual(config["target"]["password"], "legacy-secret")
-            self.assertEqual(credentials.get("caldav"), "legacy-secret")
-            self.assertNotIn(
+            self.assertIn(
                 "legacy-secret", paths.config_file.read_text(encoding="utf-8")
             )
             backups = list(paths.backup_dir.glob("*"))
             self.assertEqual(len(backups), 1)
-            self.assertNotIn(
+            self.assertIn(
                 "legacy-secret", backups[0].read_text(encoding="utf-8")
+            )
+
+    def test_local_api_token_is_kept_in_portable_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = AppPaths(root=root / "data", source_root=root)
+            store = CredentialStore(paths)
+
+            token = store.get_or_create_api_token()
+
+            self.assertEqual(store.get("local-api-token"), token)
+            self.assertTrue(paths.credentials_file.is_file())
+
+    def test_secret_free_reads_do_not_erase_saved_password(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = AppPaths(root=root / "data", source_root=root)
+            manager = ConfigManager(paths)
+            manager.update({"target": {"password": "personal-secret"}})
+
+            public = manager.load(include_secrets=False)
+            manager.update({"sync": {"interval_minutes": 45}})
+
+            self.assertEqual(public["target"]["password"], "")
+            self.assertEqual(
+                manager.load()["target"]["password"], "personal-secret"
             )
 
 

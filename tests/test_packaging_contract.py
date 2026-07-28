@@ -20,6 +20,18 @@ class PackagingContractTests(unittest.TestCase):
         entrypoint = Path("outlooksync.py").read_text(encoding="utf-8")
         self.assertIn("caldav.DAVClient", entrypoint)
 
+    def test_portable_build_contract(self):
+        paths = Path("src/app_paths.py").read_text(encoding="utf-8")
+        build = Path("build.ps1").read_text(encoding="utf-8")
+        spec = Path("outlooksync.spec").read_text(encoding="utf-8")
+
+        self.assertIn('source_root / "data"', paths)
+        self.assertIn("Compress-Archive", build)
+        self.assertIn("ZIP_SHA256", build)
+        self.assertIn('Join-Path $dataRoot "README.txt"', build)
+        self.assertNotIn('Join-Path $dataRoot "config.yaml"', build)
+        self.assertIn("assets/outlooksync.ico", spec)
+
 
 if __name__ == "__main__":
     unittest.main()

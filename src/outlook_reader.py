@@ -30,8 +30,6 @@ class OutlookReader:
             self.namespace = outlook.GetNamespace("MAPI")
             if self.profile_name:
                 self.namespace.Logon(self.profile_name)
-            else:
-                self.namespace.Logon()
             
             # Get default calendar
             self.calendar = self.namespace.GetDefaultFolder(9) # 9 = olFolderCalendar
@@ -53,8 +51,6 @@ class OutlookReader:
                 self.namespace = outlook.GetNamespace("MAPI")
                 if self.profile_name:
                     self.namespace.Logon(self.profile_name)
-                else:
-                    self.namespace.Logon()
                 
                 self.calendar = self.namespace.GetDefaultFolder(9)
                 logger.info(f"Connected to Outlook calendar: {self.calendar.Name}")
@@ -69,6 +65,7 @@ class OutlookReader:
                 return None
 
         events = []
+        item_errors = 0
         try:
             items = self.calendar.Items
             items.Sort("[Start]")
@@ -140,8 +137,17 @@ class OutlookReader:
                     )
                     events.append(event)
                 except Exception as e:
+                    item_errors += 1
                     logger.warning(f"Skipping item due to error: {e}")
                     continue
+
+            if item_errors:
+                logger.error(
+                    "Outlook event read was incomplete: %d item(s) failed. "
+                    "Aborting this cycle to prevent data loss.",
+                    item_errors,
+                )
+                return None
 
             logger.info(f"Found {len(events)} events in Outlook.")
             return events

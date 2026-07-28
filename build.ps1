@@ -1,14 +1,32 @@
 param(
-    [string]$Python = "py"
+    [string]$Python = "py",
+    [string]$Version = "0.4.0"
 )
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location -LiteralPath $projectRoot
 $buildEnvironment = Join-Path $projectRoot ".venv-build"
-$pythonExecutable = Join-Path $buildEnvironment "Scripts\python.exe"
+$pythonExecutable = if (
+    [System.IO.Path]::GetExtension($Python) -eq ".exe" -and
+    (Test-Path -LiteralPath $Python)
+) {
+    (Resolve-Path -LiteralPath $Python).Path
+}
+else {
+    Join-Path $buildEnvironment "Scripts\python.exe"
+}
+$releaseRoot = Join-Path $projectRoot "release"
+$packageRoot = Join-Path $releaseRoot "OutlookSync"
+$zipPath = Join-Path $releaseRoot "OutlookSync-v$Version-windows-x64-portable.zip"
 
-if (-not (Test-Path $pythonExecutable)) {
-    & $Python -3 -m venv $buildEnvironment
+if (-not (Test-Path -LiteralPath $pythonExecutable)) {
+    if ([System.IO.Path]::GetFileNameWithoutExtension($Python) -eq "py") {
+        & $Python -3 -m venv $buildEnvironment
+    }
+    else {
+        & $Python -m venv $buildEnvironment
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "Unable to create the build environment."
     }
@@ -17,12 +35,44 @@ if (-not (Test-Path $pythonExecutable)) {
 & $pythonExecutable -m pip install --upgrade pip
 & $pythonExecutable -m pip install -r (Join-Path $projectRoot "requirements-dev.txt")
 & $pythonExecutable -m pytest
-& $pythonExecutable -m PyInstaller --clean --noconfirm (
-    Join-Path $projectRoot "outlooksync.spec"
-)
+if ($LASTEXITCODE -ne 0) {
+    throw "OutlookSync tests failed."
+}
+
+New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
+& $pythonExecutable -m PyInstaller --clean --noconfirm `
+    --distpath $releaseRoot `
+    --workpath (Join-Path $projectRoot "build") `
+    (Join-Path $projectRoot "outlooksync.spec")
 
 if ($LASTEXITCODE -ne 0) {
     throw "OutlookSync build failed."
 }
 
-Write-Output "BUILD_READY=$(Join-Path $projectRoot 'dist\OutlookSync')"
+$dataRoot = Join-Path $packageRoot "data"
+foreach ($directory in @("logs", "attachments", "backups")) {
+    New-Item -ItemType Directory -Force -Path (
+        Join-Path $dataRoot $directory
+    ) | Out-Null
+}
+@"
+OutlookSync will create or migrate portable runtime files in this directory
+the first time OutlookSync.exe starts. Do not copy this placeholder over an
+existing data directory during upgrades.
+"@ | Set-Content (Join-Path $dataRoot "README.txt") -Encoding UTF8
+Copy-Item (
+    Join-Path $projectRoot "config\config.example.yaml"
+) (Join-Path $packageRoot "config.example.yaml") -Force
+Copy-Item (Join-Path $projectRoot "README.md") $packageRoot -Force
+
+if (Test-Path -LiteralPath $zipPath) {
+    Remove-Item -LiteralPath $zipPath -Force
+}
+Compress-Archive -LiteralPath $packageRoot -DestinationPath $zipPath `
+    -CompressionLevel Optimal
+$hash = Get-FileHash -LiteralPath $zipPath -Algorithm SHA256
+
+Write-Output "BUILD_READY=$packageRoot"
+Write-Output "PORTABLE_ZIP=$zipPath"
+Write-Output "ZIP_SIZE=$((Get-Item -LiteralPath $zipPath).Length)"
+Write-Output "ZIP_SHA256=$($hash.Hash)"

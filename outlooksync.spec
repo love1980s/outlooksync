@@ -1,13 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports = (
-    collect_submodules("keyring.backends")
-    + [
+    [
         "win32com.client",
         "win32com.client.gencache",
         "pythoncom",
         "pywintypes",
+        "win32timezone",
         # caldav 3.x exposes these through PEP 562 lazy imports. PyInstaller
         # cannot discover them from ``caldav.DAVClient`` attribute access.
         "caldav.davclient",
@@ -24,7 +23,10 @@ a = Analysis(
     ["outlooksync.py"],
     pathex=[],
     binaries=[],
-    datas=[("config/config.example.yaml", "config")],
+    datas=[
+        ("assets/outlooksync-icon-512.png", "assets"),
+        ("assets/outlooksync.ico", "assets"),
+    ],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -46,6 +48,7 @@ desktop_exe = EXE(
     strip=False,
     upx=True,
     console=False,
+    icon="assets/outlooksync.ico",
 )
 mcp_exe = EXE(
     pyz,
@@ -58,6 +61,7 @@ mcp_exe = EXE(
     strip=False,
     upx=True,
     console=True,
+    icon="assets/outlooksync.ico",
 )
 coll = COLLECT(
     desktop_exe,

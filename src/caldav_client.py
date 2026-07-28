@@ -1,6 +1,7 @@
 import caldav
 from caldav.elements import dav, cdav
 import logging
+import time
 from datetime import datetime
 from typing import List, Optional
 from .outlook_reader import OutlookEvent
@@ -15,25 +16,54 @@ class CalDAVClient:
         password: str,
         calendar_name: str = None,
         timeout: int = 60,
+        connect_attempts: int = 3,
     ):
         self.url = url
         self.username = username
         self.password = password
         self.calendar_name = calendar_name
         self.timeout = timeout
+        self.connect_attempts = max(1, connect_attempts)
         self.client = None
         self.calendar = None
 
     def connect(self):
-        try:
-            self.client = caldav.DAVClient(
-                url=self.url,
-                username=self.username,
-                password=self.password,
-                timeout=self.timeout,
+        calendars = None
+        last_error = None
+        for attempt in range(1, self.connect_attempts + 1):
+            try:
+                self.client = caldav.DAVClient(
+                    url=self.url,
+                    username=self.username,
+                    password=self.password,
+                    timeout=self.timeout,
+                )
+                principal = self.client.principal()
+                calendars = principal.calendars()
+                break
+            except Exception as e:
+                last_error = e
+                if attempt < self.connect_attempts:
+                    delay = 2 ** attempt
+                    logger.warning(
+                        "CalDAV connection attempt %d/%d failed: %s. "
+                        "Retrying in %d seconds...",
+                        attempt,
+                        self.connect_attempts,
+                        e,
+                        delay,
+                    )
+                    time.sleep(delay)
+
+        if calendars is None:
+            logger.error(
+                "Failed to connect to CalDAV server after %d attempt(s): %s",
+                self.connect_attempts,
+                last_error,
             )
-            principal = self.client.principal()
-            calendars = principal.calendars()
+            return False
+
+        try:
             
             if not calendars:
                 logger.error("No calendars found on CalDAV server.")

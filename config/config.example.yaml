@@ -1,6 +1,5 @@
-# OutlookSync non-secret configuration example.
-# Copy this file to config.local.yaml for source runs. Packaged desktop runs
-# migrate it to %LOCALAPPDATA%\OutlookSync\config.yaml.
+# OutlookSync portable configuration example.
+# Packaged builds keep this file beside the application under data/config.yaml.
 
 outlook:
   profile_name: ""
@@ -11,8 +10,7 @@ target:
   provider: google
   caldav_url: ""
   username: "you@example.com"
-  # Prefer the Windows Credential Manager entry "OutlookSync/caldav".
-  # This field is accepted only for migration from the legacy CLI.
+  # Personal portable mode: this application password is stored as plain text.
   password: ""
   calendar_name: ""
 

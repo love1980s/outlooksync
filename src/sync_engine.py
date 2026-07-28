@@ -2,6 +2,7 @@ import logging
 import time
 import hashlib
 from datetime import datetime, timedelta
+from urllib.parse import quote
 from .app_paths import AppPaths
 from .outlook_reader import OutlookReader
 from .caldav_client import CalDAVClient
@@ -34,7 +35,11 @@ class SyncEngine:
 
         # Auto-configure Google URL if missing
         if provider == 'google' and not url and username:
-            url = f"https://apidata.googleusercontent.com/caldav/v2/{username}/events"
+            calendar_id = quote(username, safe="")
+            url = (
+                "https://apidata.googleusercontent.com/caldav/v2/"
+                f"{calendar_id}/events"
+            )
             logger.info(f"Auto-configured Google CalDAV URL: {url}")
 
         timeout = int(target_config.get("timeout_seconds", 60))
@@ -76,6 +81,15 @@ class SyncEngine:
         if outlook_events is None:
             message = (
                 "Failed to get Outlook events. Aborting sync to prevent data loss."
+            )
+            logger.error(message)
+            result.add_error(message)
+            return self._finish(result, "failed")
+
+        if not outlook_events and self.mapper.mapping:
+            message = (
+                "Outlook returned zero events while existing mappings are present. "
+                "Aborting sync to prevent accidental mass deletion."
             )
             logger.error(message)
             result.add_error(message)

@@ -1,25 +1,42 @@
 from __future__ import annotations
 
+import json
 import secrets
+from pathlib import Path
+
+from .app_paths import AppPaths
 
 
 class CredentialStore:
-    SERVICE = "OutlookSync"
-
-    def __init__(self) -> None:
-        try:
-            import keyring
-        except ImportError as exc:
-            raise RuntimeError(
-                "keyring is required for Windows Credential Manager access"
-            ) from exc
-        self._keyring = keyring
+    def __init__(self, paths: AppPaths | None = None) -> None:
+        self.paths = paths or AppPaths.discover()
+        self.path = self.paths.credentials_file
 
     def get(self, name: str) -> str | None:
-        return self._keyring.get_password(self.SERVICE, name)
+        if not self.path.exists():
+            return None
+        try:
+            payload = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        value = payload.get(name)
+        return str(value) if value else None
 
     def set(self, name: str, value: str) -> None:
-        self._keyring.set_password(self.SERVICE, name, value)
+        payload = {}
+        if self.path.exists():
+            try:
+                payload = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                payload = {}
+        payload[name] = value
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(".tmp")
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        temporary.replace(self.path)
 
     def get_or_create_api_token(self) -> str:
         token = self.get("local-api-token")

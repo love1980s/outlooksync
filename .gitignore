@@ -8,6 +8,7 @@ config/config.local.yaml
 config/config.yaml
 .env
 logs/
+data/
 sync_state*.json
 test_output*.txt
 debug_output*.txt
@@ -15,7 +16,10 @@ debug_results.txt
 
 # Build and local runtime artifacts
 build/
+build-fixed/
 dist/
+dist-fixed/
+release/
 *.spec.local
 .pytest_cache/
 .coverage
