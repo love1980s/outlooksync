@@ -69,6 +69,10 @@ def main() -> int:
         import win32com.client
         from PySide6 import QtCore
 
+        # Access the lazy attribute without making a network request. This is
+        # intentionally part of the packaged smoke test because caldav 3.x
+        # imports caldav.davclient only when DAVClient is first accessed.
+        caldav_client_type = caldav.DAVClient
         if sys.stdout is not None:
             print(
                 json.dumps(
@@ -77,6 +81,10 @@ def main() -> int:
                         "python": sys.version.split()[0],
                         "qt": QtCore.qVersion(),
                         "keyring_backend": type(keyring.get_keyring()).__name__,
+                        "caldav_client": (
+                            f"{caldav_client_type.__module__}."
+                            f"{caldav_client_type.__name__}"
+                        ),
                     }
                 )
             )

@@ -18,6 +18,16 @@
 密码框显示“留空表示不修改”，但首次运行时实际上还没有保存密码，容易
 造成配置失败。
 
+首次打包试用还发现 CalDAV 连接在 EXE 中失败：
+
+```text
+No module named 'caldav.davclient'
+```
+
+这不是账号配置错误，而是 `caldav 3.x` 使用延迟导入，PyInstaller 没有
+自动收集相关模块。打包配置必须显式包含 CalDAV 延迟加载模块，发布前的
+EXE 自检也必须实际访问 `caldav.DAVClient`，不能只测试 `import caldav`。
+
 ## 设置页面重构要求
 
 设置页面按用途拆分为三个清晰区域或标签页。

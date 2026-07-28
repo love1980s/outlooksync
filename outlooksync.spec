@@ -3,7 +3,21 @@ from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports = (
     collect_submodules("keyring.backends")
-    + ["win32com.client", "win32com.client.gencache", "pythoncom", "pywintypes"]
+    + [
+        "win32com.client",
+        "win32com.client.gencache",
+        "pythoncom",
+        "pywintypes",
+        # caldav 3.x exposes these through PEP 562 lazy imports. PyInstaller
+        # cannot discover them from ``caldav.DAVClient`` attribute access.
+        "caldav.davclient",
+        "caldav.base_client",
+        "caldav.collection",
+        "caldav.davobject",
+        "caldav.calendarobjectresource",
+        "caldav.search",
+        "caldav.lib.error",
+    ]
 )
 
 a = Analysis(
