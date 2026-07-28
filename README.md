@@ -1,70 +1,78 @@
-# Outlook to Google/CalDAV Calendar Sync
+# OutlookSync
 
-This project synchronizes your Windows Outlook Calendar events to Google Calendar (or any CalDAV server). It runs as a background process to keep your calendars in sync.
+OutlookSync 是 Windows 本地任务栏应用，用于：
 
-## Features
+- 将经典 Outlook 日历单向同步到 Google 或其他 CalDAV 日历。
+- 向 Codex、Antigravity 等本机 Agent 提供受控的 Outlook 邮件 MCP。
+- 在托盘面板中查看状态、修改设置、批准邮件整理批次和查看日志。
 
-- **One-way Sync**: Outlook -> Google Calendar.
-- **Smart Updates**: Only syncs changed events to save bandwidth.
-- **Recurring Events**: Correctly handles recurring meetings and exceptions.
-- **Cancellations**: Syncs meeting cancellations status.
-- **Auto-Recovery**: Automatically launches Outlook if it's not running.
-- **Robust Logging**: Detailed logs with rotation to save space.
+应用不包含 AI 模型，也不提供邮件发送或永久删除工具。
 
-## Prerequisites
+## v0.4.0 便携版
 
-1.  **Windows OS** with Outlook installed (Classic Outlook).
-2.  **Python 3.10+** installed.
-3.  **Google Account** (or other CalDAV provider).
+- 解压 ZIP 后直接运行，无需安装。
+- 设置页分别提供 Outlook、Google Calendar 和软件配置。
+- 保存前可测试 Outlook、刷新 Google 日历并校验必填项。
+- 邮件 MCP 使用 UTF-8 stdio，支持中文文件夹和中文查询。
+- EXE、窗口和托盘使用统一的原创应用图标。
 
-## Installation
+首次启动 `OutlookSync.exe` 后，从托盘打开“设置”，依次完成 Outlook 和
+Google Calendar 连接测试，再选择目标日历并保存。
 
-1.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
+## 开发运行
 
-2.  **Configure**:
-    Edit `config/config.yaml`:
-    - Set your CalDAV URL, Username, and Password.
-    - For Google Calendar, use an **App Password** (not your login password).
-    - Adjust `interval_minutes` (default: 30 mins).
+需要 Windows、经典 Outlook 和 Python 3.10 以上版本。
 
-## Usage
-
-### 1. Manual Run (Once)
-To run a single synchronization cycle immediately:
-```bash
-python run_sync_once.py
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item config\config.example.yaml config\config.local.yaml
+.\.venv\Scripts\python.exe outlooksync.py --desktop
 ```
 
-### 2. Background Service (Recommended)
-To start the synchronization daemon that runs periodically:
-```bash
-start_sync.bat
+源码和打包版本都使用程序目录旁的 `data` 目录。首次运行会尝试从旧的
+`%LOCALAPPDATA%\OutlookSync` 或 `config/config.local.yaml` 导入配置。
+个人便携模式会把 Google 应用专用密码明文写入 `data/config.yaml`。
+
+单次日历同步：
+
+```powershell
+.\.venv\Scripts\python.exe outlooksync.py --calendar-worker
 ```
-This will open a window showing the sync status. You can minimize it.
 
-## Logs
+本地 MCP Bridge：
 
-Logs are stored in the `logs/` directory:
-- `logs/outlook_sync.log`: Main log file (rotating, max 5MB).
+```powershell
+.\.venv\Scripts\python.exe outlooksync.py --mcp
+```
 
-## Troubleshooting
+详细 Agent 配置见 [documentation/mcp_setup.md](documentation/mcp_setup.md)。
 
--   **Outlook Closed**: The script will attempt to open Outlook automatically. If it fails, check if Outlook is installed correctly.
--   **Timezone Issues**: The script forces `Asia/Shanghai` timezone for Outlook events to fix a known COM API bug.
--   **Sync Errors**: Check `logs/outlook_sync.log` for detailed error messages.
+## 测试与打包
 
-## Project Structure
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+powershell.exe -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.4.0
+```
 
--   `src/`: Core source code.
-    -   `outlook_reader.py`: Reads events from Outlook.
-    -   `caldav_client.py`: Connects to CalDAV server.
-    -   `sync_engine.py`: Main sync logic.
-    -   `logger_config.py`: Logging configuration.
--   `config/`: Configuration files.
--   `logs/`: Log files.
--   `run_daemon.py`: Main entry point for background service.
--   `run_sync_once.py`: Script for single manual sync.
+构建结果位于 `release\OutlookSync`，并自动生成
+`OutlookSync-vX.Y.Z-windows-x64-portable.zip`、文件大小和 SHA-256。
+程序采用 PyInstaller `onedir` 且不显示控制台。
+其中 `OutlookSync.exe` 是无控制台托盘程序，`OutlookSyncMCP.exe --mcp`
+是供 Agent 启动的 stdio Bridge。
 
+## 运行数据
+
+程序旁的 `data` 目录包含：
+
+- `config.yaml`：设置和明文 Google 应用专用密码
+- `credentials.json`：本地 API 令牌
+- `app.db`：同步映射、运行记录、审批和审计
+- `logs`：轮转日志
+- `attachments`：24 小时后清理的临时附件
+- `runtime.json`：当前本地 API 端口
+
+停止程序后可整体移动或备份 OutlookSync 文件夹。删除整个文件夹即可清除
+程序和数据。
+
+产品需求、架构和路线分别位于 `documentation` 目录。

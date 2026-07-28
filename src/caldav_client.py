@@ -1,6 +1,7 @@
 import caldav
 from caldav.elements import dav, cdav
 import logging
+import time
 from datetime import datetime
 from typing import List, Optional
 from .outlook_reader import OutlookEvent
@@ -8,23 +9,61 @@ from .outlook_reader import OutlookEvent
 logger = logging.getLogger(__name__)
 
 class CalDAVClient:
-    def __init__(self, url: str, username: str, password: str, calendar_name: str = None):
+    def __init__(
+        self,
+        url: str,
+        username: str,
+        password: str,
+        calendar_name: str = None,
+        timeout: int = 60,
+        connect_attempts: int = 3,
+    ):
         self.url = url
         self.username = username
         self.password = password
         self.calendar_name = calendar_name
+        self.timeout = timeout
+        self.connect_attempts = max(1, connect_attempts)
         self.client = None
         self.calendar = None
 
     def connect(self):
-        try:
-            self.client = caldav.DAVClient(
-                url=self.url,
-                username=self.username,
-                password=self.password
+        calendars = None
+        last_error = None
+        for attempt in range(1, self.connect_attempts + 1):
+            try:
+                self.client = caldav.DAVClient(
+                    url=self.url,
+                    username=self.username,
+                    password=self.password,
+                    timeout=self.timeout,
+                )
+                principal = self.client.principal()
+                calendars = principal.calendars()
+                break
+            except Exception as e:
+                last_error = e
+                if attempt < self.connect_attempts:
+                    delay = 2 ** attempt
+                    logger.warning(
+                        "CalDAV connection attempt %d/%d failed: %s. "
+                        "Retrying in %d seconds...",
+                        attempt,
+                        self.connect_attempts,
+                        e,
+                        delay,
+                    )
+                    time.sleep(delay)
+
+        if calendars is None:
+            logger.error(
+                "Failed to connect to CalDAV server after %d attempt(s): %s",
+                self.connect_attempts,
+                last_error,
             )
-            principal = self.client.principal()
-            calendars = principal.calendars()
+            return False
+
+        try:
             
             if not calendars:
                 logger.error("No calendars found on CalDAV server.")
@@ -120,39 +159,17 @@ class CalDAVClient:
                 )
                 logger.info(f"Added event to CalDAV: {outlook_event.subject}")
             
-            # Try to get UID
+            # Prefer raw iCalendar data. caldav 2+ no longer installs vobject
+            # by default, so accessing ``instance`` emits a critical error.
             try:
-                uid = new_event.instance.components[0].get('uid').value
-                return uid
+                import re
+                match = re.search(r'^UID:(.*)$', new_event.data, re.MULTILINE)
+                if match:
+                    return match.group(1).strip()
+                logger.error("Could not find UID in the created event.")
+                return None
             except Exception as e:
-                # Fallback: Try to extract UID from raw data using regex
-                # This is useful if vobject fails to parse the event (e.g. due to timezone issues)
-                logger.warning(f"Failed to parse event with vobject: {e}. Trying regex fallback.")
-                try:
-                    import re
-                    # Try multiple regex patterns
-                    # Pattern 1: Standard UID:value
-                    match = re.search(r'UID:(.*?)[\r\n]', new_event.data)
-                    if match:
-                        uid = match.group(1).strip()
-                        logger.info(f"Recovered UID via regex: {uid}")
-                        return uid
-                    
-                    # Pattern 2: UID property might be wrapped or formatted differently
-                    # Let's try to find UID property in the whole string
-                    match = re.search(r'^UID:(.*)$', new_event.data, re.MULTILINE)
-                    if match:
-                        uid = match.group(1).strip()
-                        logger.info(f"Recovered UID via regex (multiline): {uid}")
-                        return uid
-
-                    logger.error("Regex fallback failed to find UID.")
-                    # Log the first 500 chars of data to help debug
-                    logger.debug(f"Raw event data (first 500 chars): {new_event.data[:500]}")
-                    
-                except Exception as re_e:
-                    logger.error(f"Regex fallback failed with error: {re_e}")
-                
+                logger.error(f"Could not read UID from the created event: {e}")
                 return None
 
         except Exception as e:

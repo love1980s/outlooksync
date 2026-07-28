@@ -1,24 +1,18 @@
 import time
-import yaml
 import logging
-import sys
-import os
 from datetime import datetime
 
-# Add src to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
-
+from src.app_paths import AppPaths
+from src.config_manager import ConfigManager
 from src.sync_engine import SyncEngine
 from src.logger_config import setup_logging
 
-def load_config():
-    with open('config/config.yaml', 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
-
 def main():
-    # Setup logging
-    log_file = setup_logging()
+    paths = AppPaths.discover()
+    paths.ensure()
+    log_file = setup_logging(paths.log_dir)
     logger = logging.getLogger("Daemon")
+    manager = ConfigManager(paths)
     
     logger.info("=== Outlook Sync Daemon Started ===")
     logger.info(f"Logging to: {log_file}")
@@ -26,7 +20,7 @@ def main():
     while True:
         try:
             # Reload config each iteration to allow dynamic updates
-            config = load_config()
+            config = manager.load()
             
             # Get sync interval, default to 30 minutes
             sync_config = config.get('sync', {})
@@ -37,10 +31,10 @@ def main():
             logger.info(f"Preparing to sync... (Interval: {interval_minutes} min)")
             
             # Initialize and run sync engine
-            engine = SyncEngine(config)
-            engine.run_sync()
+            engine = SyncEngine(config, paths=paths)
+            result = engine.run_sync()
             
-            logger.info("Sync cycle completed successfully.")
+            logger.info("Sync cycle completed with status %s.", result.status)
             
         except Exception as e:
             logger.error(f"Critical error in sync loop: {e}", exc_info=True)
