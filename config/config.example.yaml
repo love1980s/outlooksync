@@ -1,0 +1,30 @@
+# OutlookSync non-secret configuration example.
+# Copy this file to config.local.yaml for source runs. Packaged desktop runs
+# migrate it to %LOCALAPPDATA%\OutlookSync\config.yaml.
+
+outlook:
+  profile_name: ""
+  sync_days_past: 30
+  sync_days_future: 90
+
+target:
+  provider: google
+  caldav_url: ""
+  username: "you@example.com"
+  # Prefer the Windows Credential Manager entry "OutlookSync/caldav".
+  # This field is accepted only for migration from the legacy CLI.
+  password: ""
+  calendar_name: ""
+
+sync:
+  interval_minutes: 30
+  log_level: INFO
+
+desktop:
+  notifications: true
+  start_with_windows: false
+
+mail:
+  default_days: 30
+  default_limit: 50
+  attachment_retention_hours: 24

@@ -1,17 +1,27 @@
 import logging
 import time
 import hashlib
-import os
 from datetime import datetime, timedelta
+from .app_paths import AppPaths
 from .outlook_reader import OutlookReader
 from .caldav_client import CalDAVClient
 from .event_mapper import EventMapper
+from .models import SyncResult
+from .storage import Storage
 
 logger = logging.getLogger(__name__)
 
 class SyncEngine:
-    def __init__(self, config):
+    def __init__(
+        self,
+        config,
+        paths: AppPaths | None = None,
+        storage: Storage | None = None,
+    ):
         self.config = config
+        self.paths = paths or AppPaths.discover()
+        self.paths.ensure()
+        self.storage = storage or Storage(self.paths.database_file)
         self.outlook = OutlookReader(config['outlook']['profile_name'])
         
         target_config = config.get('target', {})
@@ -27,12 +37,20 @@ class SyncEngine:
             url = f"https://apidata.googleusercontent.com/caldav/v2/{username}/events"
             logger.info(f"Auto-configured Google CalDAV URL: {url}")
 
-        self.caldav = CalDAVClient(url, username, password, calendar_name)
-        
-        # Initialize EventMapper
-        # Store state in a 'data' directory relative to the project or config
-        state_file = os.path.join(os.getcwd(), 'sync_state.json')
-        self.mapper = EventMapper(state_file)
+        timeout = int(target_config.get("timeout_seconds", 60))
+        self.caldav = CalDAVClient(
+            url, username, password, calendar_name, timeout=timeout
+        )
+
+        legacy_state = next(
+            (path for path in self.paths.legacy_state_candidates() if path.exists()),
+            None,
+        )
+        self.mapper = EventMapper(
+            str(legacy_state) if legacy_state else None,
+            storage=self.storage,
+            backup_dir=self.paths.backup_dir,
+        )
 
     def _calculate_event_hash(self, event) -> str:
         """Calculate a hash of the event content to detect changes."""
@@ -41,20 +59,27 @@ class SyncEngine:
         return hashlib.md5(data.encode('utf-8')).hexdigest()
 
     def run_sync(self):
+        result = SyncResult()
         logger.info("Starting sync cycle...")
         
         days_past = self.config['outlook']['sync_days_past']
         days_future = self.config['outlook']['sync_days_future']
         
         if not self.caldav.connect():
-            logger.error("Could not connect to CalDAV, aborting sync.")
-            return
+            message = "Could not connect to CalDAV, aborting sync."
+            logger.error(message)
+            result.add_error(message)
+            return self._finish(result, "failed")
 
         # 1. Get Outlook events
         outlook_events = self.outlook.get_events(days_past, days_future)
         if outlook_events is None:
-            logger.error("Failed to get Outlook events (Outlook might be closed or inaccessible). Aborting sync to prevent data loss.")
-            return
+            message = (
+                "Failed to get Outlook events. Aborting sync to prevent data loss."
+            )
+            logger.error(message)
+            result.add_error(message)
+            return self._finish(result, "failed")
             
         current_outlook_ids = set()
 
@@ -65,8 +90,10 @@ class SyncEngine:
         try:
             google_events_in_window = self.caldav.get_events(start_date, end_date)
         except Exception as e:
-            logger.error(f"Failed to fetch Google events: {e}")
-            return
+            message = f"Failed to fetch target events: {e}"
+            logger.error(message)
+            result.add_error(message)
+            return self._finish(result, "failed")
 
         # Build heuristic index using REGEX (avoid vobject parsing)
         # We extract UID, SUMMARY, DTSTART directly from raw iCalendar data
@@ -141,9 +168,11 @@ class SyncEngine:
                     if new_uid:
                         # Update succeeded, but UID might have changed (delete+create)
                         self.mapper.add_mapping(o_id, new_uid, o_hash)
+                        result.updated += 1
+                    else:
+                        result.add_error(f"Failed to update event: {o_event.subject}")
                 else:
-                    # No change
-                    pass
+                    result.skipped += 1
             else:
                 # New event (or not yet mapped)
                 # Heuristic Check: Do we have an orphaned event in Google?
@@ -179,6 +208,7 @@ class SyncEngine:
                                 # Remove from index so we don't adopt it again
                                 google_event_index.pop(i)
                                 adopted = True
+                                result.skipped += 1
                                 break
                     except Exception as e:
                         logger.warning(f"Date comparison failed: {e}")
@@ -189,6 +219,9 @@ class SyncEngine:
                     new_uid = self.caldav.add_event(o_event)
                     if new_uid:
                         self.mapper.add_mapping(o_id, new_uid, o_hash)
+                        result.created += 1
+                    else:
+                        result.add_error(f"Failed to create event: {o_event.subject}")
 
         # 3. Process Deletions
         # Check for events in our mapping that are NO LONGER in Outlook
@@ -202,17 +235,13 @@ class SyncEngine:
         
         for g_event in google_events_in_window:
             try:
-                # Get UID safely
-                try:
-                    g_uid = g_event.instance.components[0].get('uid').value
-                except:
-                    # Regex fallback if needed, or skip
-                    import re
-                    match = re.search(r'UID:(.*?)[\r\n]', g_event.data)
-                    if match:
-                        g_uid = match.group(1).strip()
-                    else:
-                        continue
+                # Read from raw iCalendar data to avoid requiring vobject.
+                import re
+                match = re.search(r'UID:(.*?)[\r\n]', g_event.data)
+                if match:
+                    g_uid = match.group(1).strip()
+                else:
+                    continue
 
                 if g_uid in google_uid_to_outlook_id:
                     o_id = google_uid_to_outlook_id[g_uid]
@@ -221,10 +250,22 @@ class SyncEngine:
                         logger.info(f"Deleting event from Google (not found in Outlook): {g_uid}")
                         if self.caldav.delete_event(g_uid):
                             self.mapper.remove_mapping(o_id)
+                            result.deleted += 1
+                        else:
+                            result.add_error(
+                                f"Failed to delete target event: {g_uid}"
+                            )
             except Exception as e:
                 logger.warning(f"Error checking event for deletion: {e}")
+                result.add_error(f"Error checking target event for deletion: {e}")
 
         logger.info("Sync cycle completed.")
+        return self._finish(result)
+
+    def _finish(self, result: SyncResult, status: str | None = None) -> SyncResult:
+        result.finish(status)
+        self.storage.record_sync_result(result)
+        return result
 
     def run_loop(self):
         interval = self.config['sync']['interval_minutes']

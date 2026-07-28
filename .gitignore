@@ -1,0 +1,21 @@
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+
+# Local runtime data and secrets
+config/config.local.yaml
+config/config.yaml
+.env
+logs/
+sync_state*.json
+test_output*.txt
+debug_output*.txt
+debug_results.txt
+
+# Build and local runtime artifacts
+build/
+dist/
+*.spec.local
+.pytest_cache/
+.coverage

@@ -3,15 +3,18 @@ Test script to verify sync results
 """
 import sys
 import os
-import yaml
 import logging
+from pathlib import Path
 from datetime import datetime, timedelta
 
 # Add src to path
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), 'src'))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
 
-from outlook_reader import OutlookReader
-from caldav_client import CalDAVClient
+from src.app_paths import AppPaths
+from src.caldav_client import CalDAVClient
+from src.config_manager import ConfigManager
+from src.outlook_reader import OutlookReader
 
 # Setup logging
 logging.basicConfig(
@@ -21,9 +24,7 @@ logging.basicConfig(
 
 def main():
     # Load config
-    config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config', 'config.yaml')
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = yaml.safe_load(f)
+    config = ConfigManager(AppPaths.discover()).load()
     
     print("=== Verifying Sync Results ===\n")
     

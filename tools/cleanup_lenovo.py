@@ -3,22 +3,29 @@
 """
 import sys
 import os
-import yaml
 import logging
+import argparse
 from datetime import datetime
+from pathlib import Path
 
-# Add src to path (assuming this script is in tools/ folder, so src is in ../src)
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), 'src'))
-from caldav_client import CalDAVClient
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+from src.app_paths import AppPaths
+from src.caldav_client import CalDAVClient
+from src.config_manager import ConfigManager
 
 logging.basicConfig(level=logging.INFO)
 
 def main():
-    config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config', 'config.yaml')
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = yaml.safe_load(f)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--confirm-calendar", required=True)
+    args = parser.parse_args()
+    config = ConfigManager(AppPaths.discover()).load()
     
     target_config = config.get('target', {})
+    if args.confirm_calendar != target_config.get("calendar_name"):
+        print("The confirmation name does not match the configured calendar.")
+        return 2
     caldav = CalDAVClient(
         target_config.get('caldav_url'),
         target_config.get('username'),
@@ -28,7 +35,7 @@ def main():
     
     if not caldav.connect():
         print("Failed to connect to CalDAV")
-        return
+        return 1
     
     # 删除 11月14日 到 12月31日 的所有事件
     start_date = datetime(2025, 11, 14)
@@ -50,6 +57,7 @@ def main():
             print(f"Failed to delete event: {e}")
     
     print(f"\nCompleted! Deleted {deleted} events from Lenovo calendar")
+    return 0
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
