@@ -13,6 +13,7 @@ sync_state*.json
 test_output*.txt
 debug_output*.txt
 debug_results.txt
+antigravity_outlook_ai/
 
 # Build and local runtime artifacts
 build/
