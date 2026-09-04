@@ -4,6 +4,7 @@ import json
 import sqlite3
 import threading
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -26,6 +27,8 @@ CREATE TABLE IF NOT EXISTS sync_runs (
     status TEXT NOT NULL,
     result_json TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at
+ON sync_runs(started_at DESC);
 CREATE TABLE IF NOT EXISTS mail_metadata (
     message_key TEXT PRIMARY KEY,
     entry_id TEXT NOT NULL,
@@ -64,8 +67,17 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 
 class Storage:
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self,
+        database_path: str | Path,
+        sync_history_days: int = 90,
+    ) -> None:
         self.database_path = Path(database_path)
+        try:
+            retention_days = int(sync_history_days)
+        except (TypeError, ValueError):
+            retention_days = 90
+        self.sync_history_days = retention_days if retention_days > 0 else 90
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._initialize()
@@ -140,6 +152,13 @@ class Storage:
                     result.status,
                     payload,
                 ),
+            )
+            cutoff = datetime.now(timezone.utc) - timedelta(
+                days=self.sync_history_days
+            )
+            connection.execute(
+                "DELETE FROM sync_runs WHERE started_at < ?",
+                (cutoff.isoformat(),),
             )
 
     def latest_sync_result(self) -> dict[str, Any] | None:

@@ -10,9 +10,17 @@ from src.logger_config import setup_logging
 def main():
     paths = AppPaths.discover()
     paths.ensure()
-    log_file = setup_logging(paths.log_dir)
-    logger = logging.getLogger("Daemon")
     manager = ConfigManager(paths)
+    config = manager.load()
+    sync_config = config.get("sync", {}) or {}
+    log_file = setup_logging(
+        paths.log_dir,
+        log_file="calendar_sync.log",
+        level=sync_config.get("log_level", "INFO"),
+        max_bytes=5 * 1024 * 1024,
+        backup_count=3,
+    )
+    logger = logging.getLogger("Daemon")
     
     logger.info("=== Outlook Sync Daemon Started ===")
     logger.info(f"Logging to: {log_file}")

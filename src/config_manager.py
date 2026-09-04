@@ -22,7 +22,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "password": "",
         "calendar_name": "",
     },
-    "sync": {"interval_minutes": 30, "log_level": "INFO"},
+    "sync": {
+        "interval_minutes": 30,
+        "log_level": "INFO",
+        "history_retention_days": 90,
+    },
     "desktop": {"notifications": True, "start_with_windows": False},
     "mail": {
         "default_days": 30,

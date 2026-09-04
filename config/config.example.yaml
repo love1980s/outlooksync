@@ -17,6 +17,7 @@ target:
 sync:
   interval_minutes: 30
   log_level: INFO
+  history_retention_days: 90
 
 desktop:
   notifications: true

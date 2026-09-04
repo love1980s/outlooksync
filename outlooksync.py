@@ -19,26 +19,49 @@ RESULT_PREFIX = "OUTLOOKSYNC_RESULT="
 def calendar_worker() -> int:
     paths = AppPaths.discover()
     paths.ensure()
-    setup_logging(paths.log_dir)
-    import pythoncom
-
-    pythoncom.CoInitialize()
+    config = None
+    pythoncom = None
     try:
+        config = ConfigManager(paths).load()
+        sync_config = config.get("sync", {}) or {}
+        setup_logging(
+            paths.log_dir,
+            log_file="calendar_sync.log",
+            level=sync_config.get("log_level", "INFO"),
+            max_bytes=5 * 1024 * 1024,
+            backup_count=3,
+        )
+        import pythoncom as pythoncom_module
+
+        pythoncom = pythoncom_module
+        pythoncom.CoInitialize()
         from src.sync_engine import SyncEngine
 
-        config = ConfigManager(paths).load()
         result = SyncEngine(config, paths=paths).run_sync()
     except Exception as exc:
+        if config is None:
+            setup_logging(
+                paths.log_dir,
+                log_file="calendar_sync.log",
+                level="INFO",
+                max_bytes=5 * 1024 * 1024,
+                backup_count=3,
+            )
         logging.getLogger(__name__).exception("Calendar worker failed")
         result = SyncResult()
         result.add_error(str(exc))
         result.finish("failed")
         try:
-            Storage(paths.database_file).record_sync_result(result)
+            sync_config = (config or {}).get("sync", {}) or {}
+            Storage(
+                paths.database_file,
+                sync_history_days=sync_config.get("history_retention_days", 90),
+            ).record_sync_result(result)
         except Exception:
             pass
     finally:
-        pythoncom.CoUninitialize()
+        if pythoncom is not None:
+            pythoncom.CoUninitialize()
     if sys.stdout is not None:
         print(RESULT_PREFIX + json.dumps(result.to_dict(), ensure_ascii=False))
     return 0 if result.status in {"success", "warning"} else 1

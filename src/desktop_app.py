@@ -643,7 +643,17 @@ class MainWindow(QMainWindow):
 def run_desktop() -> int:
     paths = AppPaths.discover()
     paths.ensure()
-    setup_logging(paths.log_dir)
+    credentials = CredentialStore(paths)
+    config_manager = ConfigManager(paths, credentials)
+    config = config_manager.load()
+    sync_config = config.get("sync", {}) or {}
+    setup_logging(
+        paths.log_dir,
+        log_file="desktop.log",
+        level=sync_config.get("log_level", "INFO"),
+        max_bytes=2 * 1024 * 1024,
+        backup_count=2,
+    )
     app = QApplication(sys.argv)
     app.setApplicationName("OutlookSync")
     app.setWindowIcon(QIcon(str(resource_path("assets/outlooksync.ico"))))
@@ -658,10 +668,10 @@ def run_desktop() -> int:
         QMessageBox.information(None, "OutlookSync", "OutlookSync 已经在运行。")
         return 0
 
-    credentials = CredentialStore(paths)
-    config_manager = ConfigManager(paths, credentials)
-    config = config_manager.load()
-    storage = Storage(paths.database_file)
+    storage = Storage(
+        paths.database_file,
+        sync_history_days=sync_config.get("history_retention_days", 90),
+    )
     worker = MailWorkerClient(config["outlook"].get("profile_name", ""))
     mail_service = MailService(
         worker,

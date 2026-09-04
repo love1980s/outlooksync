@@ -1,5 +1,7 @@
+import json
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from src.models import SyncResult
@@ -62,6 +64,72 @@ class StorageTests(unittest.TestCase):
                 for row in connection.execute("PRAGMA table_info(mail_metadata)")
             }
         self.assertNotIn("body", columns)
+
+    def test_sync_history_retention_preserves_other_tables(self):
+        now = datetime.now(timezone.utc)
+        old = SyncResult(run_id="old")
+        old.started_at = (now - timedelta(days=90, minutes=1)).isoformat()
+        old.finished_at = old.started_at
+        old.status = "success"
+        boundary = SyncResult(run_id="boundary")
+        boundary.started_at = (now - timedelta(days=90) + timedelta(minutes=1)).isoformat()
+        boundary.finished_at = boundary.started_at
+        boundary.status = "success"
+
+        self.storage.put_mapping("keep-mapping", "target", "hash")
+        self.storage.upsert_mail_metadata(
+            [{"message_key": "keep-mail", "store_id": "store"}]
+        )
+        batch = self.storage.create_action_batch("test", [])
+        self.storage.append_audit(
+            batch["batch_id"], "mark_read", "keep-mail", "completed"
+        )
+        with self.storage.connection() as connection:
+            for result in (old, boundary):
+                connection.execute(
+                    """
+                    INSERT INTO sync_runs
+                    (run_id, started_at, finished_at, status, result_json)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        result.run_id,
+                        result.started_at,
+                        result.finished_at,
+                        result.status,
+                        json.dumps(result.to_dict()),
+                    ),
+                )
+
+        latest = SyncResult(run_id="latest").finish()
+        self.storage.record_sync_result(latest)
+
+        with self.storage.connection() as connection:
+            run_ids = {
+                row["run_id"]
+                for row in connection.execute("SELECT run_id FROM sync_runs")
+            }
+            counts = {
+                table: connection.execute(
+                    f"SELECT COUNT(*) FROM {table}"
+                ).fetchone()[0]
+                for table in (
+                    "calendar_mapping",
+                    "mail_metadata",
+                    "action_batches",
+                    "audit_log",
+                )
+            }
+            indexes = {
+                row["name"]
+                for row in connection.execute("PRAGMA index_list(sync_runs)")
+            }
+
+        self.assertNotIn("old", run_ids)
+        self.assertIn("boundary", run_ids)
+        self.assertIn("latest", run_ids)
+        self.assertEqual(set(counts.values()), {1})
+        self.assertIn("idx_sync_runs_started_at", indexes)
 
 
 if __name__ == "__main__":

@@ -70,9 +70,9 @@ class CalDAVClient:
                 return False
             
             # Log all available calendars for debugging
-            logger.info(f"Found {len(calendars)} calendar(s):")
+            logger.debug("Found %d calendar(s):", len(calendars))
             for idx, cal in enumerate(calendars):
-                logger.info(f"  [{idx}] {cal.name}")
+                logger.debug("  [%d] %s", idx, cal.name)
             
             # Select calendar based on configuration
             if self.calendar_name:
@@ -85,7 +85,7 @@ class CalDAVClient:
                 
                 # Calendar not found
                 logger.error(f"Calendar '{self.calendar_name}' not found!")
-                logger.error(f"Available calendars: {[cal.name for cal in calendars]}")
+                logger.debug("Available calendars: %s", [cal.name for cal in calendars])
                 return False
             else:
                 # Use first calendar if no name specified
@@ -136,7 +136,7 @@ class CalDAVClient:
                 
                 # Save to CalDAV
                 new_event = self.calendar.save(cal.to_ical().decode('utf-8'))
-                logger.info(f"Added CANCELLED event to CalDAV: {outlook_event.subject}")
+                logger.debug("Added CANCELLED event to CalDAV: %s", outlook_event.subject)
                 
                 # Extract UID
                 try:
@@ -157,7 +157,7 @@ class CalDAVClient:
                     description=outlook_event.body,
                     location=outlook_event.location
                 )
-                logger.info(f"Added event to CalDAV: {outlook_event.subject}")
+                logger.debug("Added event to CalDAV: %s", outlook_event.subject)
             
             # Prefer raw iCalendar data. caldav 2+ no longer installs vobject
             # by default, so accessing ``instance`` emits a critical error.
@@ -198,7 +198,11 @@ class CalDAVClient:
             new_uid = self.add_event(outlook_event)
             
             if new_uid:
-                logger.info(f"Updated event (delete+create): {outlook_event.subject}, new UID: {new_uid}")
+                logger.debug(
+                    "Updated event (delete+create): %s, new UID: %s",
+                    outlook_event.subject,
+                    new_uid,
+                )
                 return new_uid
             else:
                 logger.error(f"Failed to create new event after deleting {event_uid}")
@@ -218,7 +222,7 @@ class CalDAVClient:
             event = self.calendar.event_by_uid(event_uid)
             if event:
                 event.delete()
-                logger.info(f"Deleted event {event_uid} from CalDAV")
+                logger.debug("Deleted event %s from CalDAV", event_uid)
                 return True
             else:
                 logger.warning(f"Event {event_uid} not found for deletion")

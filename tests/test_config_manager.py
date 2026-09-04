@@ -10,6 +10,20 @@ from src.credential_store import CredentialStore
 
 
 class ConfigManagerTests(unittest.TestCase):
+    def test_old_config_gets_default_history_retention(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = AppPaths(root=root / "data", source_root=root)
+            paths.ensure()
+            paths.config_file.write_text(
+                "sync:\n  interval_minutes: 15\n",
+                encoding="utf-8",
+            )
+
+            config = ConfigManager(paths).load()
+
+            self.assertEqual(config["sync"]["history_retention_days"], 90)
+
     def test_legacy_password_is_migrated_into_portable_yaml(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

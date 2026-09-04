@@ -22,7 +22,11 @@ class SyncEngine:
         self.config = config
         self.paths = paths or AppPaths.discover()
         self.paths.ensure()
-        self.storage = storage or Storage(self.paths.database_file)
+        sync_config = config.get("sync", {}) or {}
+        self.storage = storage or Storage(
+            self.paths.database_file,
+            sync_history_days=sync_config.get("history_retention_days", 90),
+        )
         self.outlook = OutlookReader(config['outlook']['profile_name'])
         
         target_config = config.get('target', {})
@@ -40,7 +44,7 @@ class SyncEngine:
                 "https://apidata.googleusercontent.com/caldav/v2/"
                 f"{calendar_id}/events"
             )
-            logger.info(f"Auto-configured Google CalDAV URL: {url}")
+            logger.debug("Auto-configured Google CalDAV URL: %s", url)
 
         timeout = int(target_config.get("timeout_seconds", 60))
         self.caldav = CalDAVClient(
@@ -65,7 +69,8 @@ class SyncEngine:
 
     def run_sync(self):
         result = SyncResult()
-        logger.info("Starting sync cycle...")
+        started = time.monotonic()
+        logger.info("Starting sync cycle")
         
         days_past = self.config['outlook']['sync_days_past']
         days_future = self.config['outlook']['sync_days_future']
@@ -74,7 +79,9 @@ class SyncEngine:
             message = "Could not connect to CalDAV, aborting sync."
             logger.error(message)
             result.add_error(message)
-            return self._finish(result, "failed")
+            return self._finish(
+                result, "failed", elapsed_seconds=time.monotonic() - started
+            )
 
         # 1. Get Outlook events
         outlook_events = self.outlook.get_events(days_past, days_future)
@@ -84,7 +91,9 @@ class SyncEngine:
             )
             logger.error(message)
             result.add_error(message)
-            return self._finish(result, "failed")
+            return self._finish(
+                result, "failed", elapsed_seconds=time.monotonic() - started
+            )
 
         if not outlook_events and self.mapper.mapping:
             message = (
@@ -93,7 +102,9 @@ class SyncEngine:
             )
             logger.error(message)
             result.add_error(message)
-            return self._finish(result, "failed")
+            return self._finish(
+                result, "failed", elapsed_seconds=time.monotonic() - started
+            )
             
         current_outlook_ids = set()
 
@@ -107,7 +118,15 @@ class SyncEngine:
             message = f"Failed to fetch target events: {e}"
             logger.error(message)
             result.add_error(message)
-            return self._finish(result, "failed")
+            return self._finish(
+                result, "failed", elapsed_seconds=time.monotonic() - started
+            )
+
+        logger.info(
+            "Loaded %d Outlook event(s) and %d target event(s)",
+            len(outlook_events),
+            len(google_events_in_window),
+        )
 
         # Build heuristic index using REGEX (avoid vobject parsing)
         # We extract UID, SUMMARY, DTSTART directly from raw iCalendar data
@@ -177,7 +196,7 @@ class SyncEngine:
                 stored_hash = mapping.get('subject_hash')
 
                 if o_hash != stored_hash:
-                    logger.info(f"Updating event: {o_event.subject}")
+                    logger.debug("Updating event: %s", o_event.subject)
                     new_uid = self.caldav.update_event(google_uid, o_event)
                     if new_uid:
                         # Update succeeded, but UID might have changed (delete+create)
@@ -215,7 +234,7 @@ class SyncEngine:
                             diff = abs((g_start - o_start).total_seconds())
                             if diff < 60:
                                 # MATCH FOUND!
-                                logger.info(f"Adopting orphaned event: {o_event.subject}")
+                                logger.debug("Adopting orphaned event: %s", o_event.subject)
                                 g_uid = g_item['uid']
                                 self.mapper.add_mapping(o_id, g_uid, o_hash)
                                 
@@ -229,7 +248,7 @@ class SyncEngine:
                         continue
                 
                 if not adopted:
-                    logger.info(f"Creating new event: {o_event.subject}")
+                    logger.debug("Creating new event: %s", o_event.subject)
                     new_uid = self.caldav.add_event(o_event)
                     if new_uid:
                         self.mapper.add_mapping(o_id, new_uid, o_hash)
@@ -261,7 +280,10 @@ class SyncEngine:
                     o_id = google_uid_to_outlook_id[g_uid]
                     
                     if o_id not in current_outlook_ids:
-                        logger.info(f"Deleting event from Google (not found in Outlook): {g_uid}")
+                        logger.debug(
+                            "Deleting target event no longer found in Outlook: %s",
+                            g_uid,
+                        )
                         if self.caldav.delete_event(g_uid):
                             self.mapper.remove_mapping(o_id)
                             result.deleted += 1
@@ -273,12 +295,30 @@ class SyncEngine:
                 logger.warning(f"Error checking event for deletion: {e}")
                 result.add_error(f"Error checking target event for deletion: {e}")
 
-        logger.info("Sync cycle completed.")
-        return self._finish(result)
+        return self._finish(
+            result, elapsed_seconds=time.monotonic() - started
+        )
 
-    def _finish(self, result: SyncResult, status: str | None = None) -> SyncResult:
+    def _finish(
+        self,
+        result: SyncResult,
+        status: str | None = None,
+        elapsed_seconds: float | None = None,
+    ) -> SyncResult:
         result.finish(status)
         self.storage.record_sync_result(result)
+        elapsed = elapsed_seconds if elapsed_seconds is not None else 0.0
+        logger.info(
+            "Sync finished: status=%s created=%d updated=%d deleted=%d "
+            "skipped=%d failed=%d elapsed=%.2fs",
+            result.status,
+            result.created,
+            result.updated,
+            result.deleted,
+            result.skipped,
+            result.failed,
+            elapsed,
+        )
         return result
 
     def run_loop(self):

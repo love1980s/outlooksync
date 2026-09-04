@@ -33,11 +33,11 @@ class OutlookReader:
             
             # Get default calendar
             self.calendar = self.namespace.GetDefaultFolder(9) # 9 = olFolderCalendar
-            logger.info(f"Connected to Outlook calendar: {self.calendar.Name}")
+            logger.debug("Connected to Outlook calendar: %s", self.calendar.Name)
             return True
         except Exception as e:
             logger.warning(f"Failed to connect to running Outlook instance: {e}")
-            logger.info("Attempting to launch Outlook...")
+            logger.debug("Attempting to launch Outlook...")
             try:
                 # Try to launch Outlook
                 import os
@@ -53,7 +53,7 @@ class OutlookReader:
                     self.namespace.Logon(self.profile_name)
                 
                 self.calendar = self.namespace.GetDefaultFolder(9)
-                logger.info(f"Connected to Outlook calendar: {self.calendar.Name}")
+                logger.debug("Connected to Outlook calendar: %s", self.calendar.Name)
                 return True
             except Exception as e2:
                 logger.error(f"Failed to launch and connect to Outlook: {e2}")
@@ -84,7 +84,7 @@ class OutlookReader:
             restriction = f"[Start] >= '{start_str}' AND [End] <= '{end_str}'"
             restricted_items = items.Restrict(restriction)
 
-            logger.info(f"Fetching events from {start_str} to {end_str}")
+            logger.debug("Fetching events from %s to %s", start_str, end_str)
 
             for item in restricted_items:
                 try:
@@ -149,7 +149,7 @@ class OutlookReader:
                 )
                 return None
 
-            logger.info(f"Found {len(events)} events in Outlook.")
+            logger.debug("Found %d events in Outlook", len(events))
             return events
 
         except Exception as e:
@@ -175,7 +175,7 @@ class OutlookReader:
                 item.Body = event.body
             
             item.Save()
-            logger.info(f"Successfully added event to Outlook: {event.subject}")
+            logger.debug("Successfully added event to Outlook: %s", event.subject)
             return True
         except Exception as e:
             logger.error(f"Failed to add event to Outlook: {e}")
