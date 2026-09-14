@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "outlooksync": {
+      "command": "C:\\path\\to\\OutlookSyncMCP.exe",
+      "args": ["--mcp"]
+    }
+  }
+}

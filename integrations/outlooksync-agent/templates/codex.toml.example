@@ -1,0 +1,3 @@
+[mcp_servers.outlooksync]
+command = "C:\\path\\to\\OutlookSyncMCP.exe"
+args = ["--mcp"]
