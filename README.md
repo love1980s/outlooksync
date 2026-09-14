@@ -4,13 +4,17 @@ OutlookSync 是 Windows 本地任务栏应用，用于：
 
 - 将经典 Outlook 日历单向同步到 Google 或其他 CalDAV 日历。
 - 向 Codex、Antigravity 等本机 Agent 提供受控的 Outlook 邮件 MCP。
+- 通过两个只读 MCP 工具查询默认 Outlook 日历及会议实例详情。
 - 在托盘面板中查看状态、修改设置、批准邮件整理批次和查看日志。
 
 应用不包含 AI 模型，也不提供邮件发送或永久删除工具。
 
-## v0.4.0 便携版
+## v0.4.4 便携版
 
 - 解压 ZIP 后直接运行，无需安装。
+- 窗口标题和托盘显示版本号；状态页显示程序目录、数据目录。
+- 缺少 CalDAV 凭据时直接显示中文设置提示。
+- 托盘“打开面板”恢复最小化窗口，并将屏幕外窗口移回可见区域。
 - 设置页分别提供 Outlook、Google Calendar 和软件配置。
 - 保存前可测试 Outlook、刷新 Google 日历并校验必填项。
 - 邮件 MCP 使用 UTF-8 stdio，支持中文文件夹和中文查询。
@@ -52,7 +56,7 @@ Copy-Item config\config.example.yaml config\config.local.yaml
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
-powershell.exe -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.4.0
+powershell.exe -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 构建结果位于 `release\OutlookSync`，并自动生成

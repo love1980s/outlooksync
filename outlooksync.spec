@@ -35,6 +35,14 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+
+# The bundled document runtime adds Poppler to PATH. Its ICU DLL exports
+# version-suffixed symbols and must not shadow Windows ICU used by Qt 6.11.
+# Keep ICU supplied by a Qt distribution; exclude only the unrelated Poppler copy.
+a.binaries = [
+    entry for entry in a.binaries
+    if not (entry[0].lower() == "icuuc.dll" and "poppler" in entry[1].lower())
+]
 pyz = PYZ(a.pure)
 
 desktop_exe = EXE(

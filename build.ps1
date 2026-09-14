@@ -1,10 +1,15 @@
 param(
     [string]$Python = "py",
-    [string]$Version = "0.4.0"
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $Version) {
+    $versionSource = Get-Content -LiteralPath (Join-Path $projectRoot "src\version.py") -Raw
+    $Version = [regex]::Match($versionSource, 'APP_VERSION = "([^"]+)"').Groups[1].Value
+    if (-not $Version) { throw "Application version is missing" }
+}
 Set-Location -LiteralPath $projectRoot
 $buildEnvironment = Join-Path $projectRoot ".venv-build"
 $pythonExecutable = if (
@@ -49,6 +54,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "OutlookSync build failed."
 }
 
+& (Join-Path $packageRoot "OutlookSyncMCP.exe") --self-test
+if ($LASTEXITCODE -ne 0) {
+    throw "Packaged OutlookSync runtime self-test failed."
+}
+
 $dataRoot = Join-Path $packageRoot "data"
 foreach ($directory in @("logs", "attachments", "backups")) {
     New-Item -ItemType Directory -Force -Path (
@@ -64,6 +74,8 @@ Copy-Item (
     Join-Path $projectRoot "config\config.example.yaml"
 ) (Join-Path $packageRoot "config.example.yaml") -Force
 Copy-Item (Join-Path $projectRoot "README.md") $packageRoot -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "documentation") | Out-Null
+Copy-Item (Join-Path $projectRoot "documentation\mcp_setup.md") (Join-Path $packageRoot "documentation") -Force
 
 if (Test-Path -LiteralPath $zipPath) {
     Remove-Item -LiteralPath $zipPath -Force

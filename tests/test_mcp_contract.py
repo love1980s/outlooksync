@@ -11,6 +11,8 @@ class McpContractTests(unittest.TestCase):
         self.assertEqual(
             names,
             {
+                "calendar_list_events",
+                "calendar_get_event",
                 "mail_list_folders",
                 "mail_search",
                 "mail_get_message",
@@ -31,7 +33,8 @@ class McpContractTests(unittest.TestCase):
             self.assertEqual(tool["inputSchema"]["type"], "object")
 
     def test_server_version_matches_portable_release(self):
-        self.assertEqual(SERVER_VERSION, "0.4.0")
+        from src.version import APP_VERSION
+        self.assertEqual(SERVER_VERSION, APP_VERSION)
 
     def test_stdio_is_reconfigured_to_utf8(self):
         stdin = io.TextIOWrapper(io.BytesIO(), encoding="cp936")

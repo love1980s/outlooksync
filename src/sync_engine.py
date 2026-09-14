@@ -76,7 +76,7 @@ class SyncEngine:
         days_future = self.config['outlook']['sync_days_future']
         
         if not self.caldav.connect():
-            message = "Could not connect to CalDAV, aborting sync."
+            message = getattr(self.caldav, "last_error", "") or "CalDAV 连接失败，请在设置中测试连接。"
             logger.error(message)
             result.add_error(message)
             return self._finish(

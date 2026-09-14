@@ -26,8 +26,14 @@ class CalDAVClient:
         self.connect_attempts = max(1, connect_attempts)
         self.client = None
         self.calendar = None
+        self.last_error = ""
 
     def connect(self):
+        self.last_error = ""
+        if not self.url or not self.username or not self.password:
+            self.last_error = "CalDAV 配置不完整：请在设置中填写服务器地址、账号和应用专用密码。每份便携程序使用自己的 data 配置目录。"
+            logger.error(self.last_error)
+            return False
         calendars = None
         last_error = None
         for attempt in range(1, self.connect_attempts + 1):
@@ -56,6 +62,7 @@ class CalDAVClient:
                     time.sleep(delay)
 
         if calendars is None:
+            self.last_error = "CalDAV 连接失败，请在设置中测试连接并检查账号、应用专用密码和网络；详细原因见日志。"
             logger.error(
                 "Failed to connect to CalDAV server after %d attempt(s): %s",
                 self.connect_attempts,
@@ -66,6 +73,7 @@ class CalDAVClient:
         try:
             
             if not calendars:
+                self.last_error = "CalDAV 连接成功，但未找到可访问的日历。"
                 logger.error("No calendars found on CalDAV server.")
                 return False
             
@@ -84,6 +92,7 @@ class CalDAVClient:
                         return True
                 
                 # Calendar not found
+                self.last_error = "未找到配置的目标日历，请在设置中刷新并重新选择日历。"
                 logger.error(f"Calendar '{self.calendar_name}' not found!")
                 logger.debug("Available calendars: %s", [cal.name for cal in calendars])
                 return False
@@ -94,6 +103,7 @@ class CalDAVClient:
                 return True
                 
         except Exception as e:
+            self.last_error = "读取 CalDAV 日历信息失败，请在设置中测试连接；详细原因见日志。"
             logger.error(f"Failed to connect to CalDAV server: {e}")
             return False
 

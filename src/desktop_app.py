@@ -42,6 +42,7 @@ from .local_api import LocalApiServer
 from .logger_config import setup_logging
 from .mail_service import MailService
 from .mail_worker import MailWorkerClient
+from .version import APP_VERSION
 from .startup import set_start_with_windows
 from .storage import Storage
 
@@ -88,7 +89,7 @@ class SettingsDialog(QDialog):
         self.config = manager.load()
         self.outlook_verified = False
         self.google_verified_signature: tuple[str, str, str] | None = None
-        self.setWindowTitle("OutlookSync 设置")
+        self.setWindowTitle(f"OutlookSync v{APP_VERSION} 设置")
         self.setMinimumSize(640, 460)
         layout = QVBoxLayout(self)
         tabs = QTabWidget()
@@ -360,7 +361,7 @@ class MainWindow(QMainWindow):
         self.next_sync = datetime.now()
         self.process: QProcess | None = None
         self.process_output = ""
-        self.setWindowTitle("OutlookSync")
+        self.setWindowTitle(f"OutlookSync v{APP_VERSION}")
         self.resize(760, 520)
 
         tabs = QTabWidget()
@@ -369,7 +370,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(tabs)
 
         self.tray = QSystemTrayIcon(status_icon("#607d8b"), self)
-        self.tray.setToolTip("OutlookSync 正在启动")
+        self.tray.setToolTip(f"OutlookSync v{APP_VERSION} · 正在启动")
         menu = QMenu()
         menu.addAction("打开面板", self.show_window)
         menu.addAction("立即同步", self.start_sync)
@@ -410,6 +411,13 @@ class MainWindow(QMainWindow):
         grid.addWidget(QLabel("同步统计"), 3, 0)
         grid.addWidget(self.stats_label, 3, 1)
         layout.addLayout(grid)
+
+        identity = QLabel(
+            f"版本：{APP_VERSION}\n程序目录：{self.paths.source_root}\n数据目录：{self.paths.root}"
+        )
+        identity.setWordWrap(True)
+        identity.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(identity)
 
         actions = QHBoxLayout()
         sync_button = QPushButton("立即同步")
@@ -603,7 +611,7 @@ class MainWindow(QMainWindow):
         self.status_label.setText(text)
         icon = status_icon(color)
         self.tray.setIcon(icon)
-        self.tray.setToolTip(f"OutlookSync · {text}")
+        self.tray.setToolTip(f"OutlookSync v{APP_VERSION} · {text}")
 
     def toggle_pause(self) -> None:
         self.paused = not self.paused
@@ -620,7 +628,21 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.paths.log_dir)))
 
     def show_window(self) -> None:
+        # show() alone keeps a minimized window minimized, including after
+        # close-to-tray. Restore it before asking Windows to activate it.
+        if self.isMinimized():
+            self.setWindowState(self.windowState() & ~Qt.WindowMinimized)
         self.show()
+        frame = self.frameGeometry()
+        screens = QApplication.screens()
+        if screens and not any(
+            screen.availableGeometry().contains(frame.topLeft())
+            for screen in screens
+        ):
+            screen = QApplication.primaryScreen() or screens[0]
+            area = screen.availableGeometry()
+            frame.moveCenter(area.center())
+            self.move(frame.topLeft())
         self.raise_()
         self.activateWindow()
 

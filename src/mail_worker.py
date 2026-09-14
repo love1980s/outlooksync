@@ -15,9 +15,16 @@ def mail_worker_main(
     import pythoncom
 
     from .mail_adapter import OutlookMailAdapter
+    from .calendar_adapter import CalendarAdapter
 
     pythoncom.CoInitialize()
     adapter = OutlookMailAdapter(profile_name)
+    calendar = CalendarAdapter(profile_name)
+    methods = {name: getattr(adapter, name) for name in (
+        "list_folders", "search", "get_message", "list_attachments",
+        "export_attachment", "execute_actions",
+    )}
+    methods.update(calendar_list_events=calendar.list_events, calendar_get_event=calendar.get_event)
     try:
         while True:
             request = request_queue.get()
@@ -25,7 +32,7 @@ def mail_worker_main(
                 break
             request_id = request["request_id"]
             try:
-                method = getattr(adapter, request["method"])
+                method = methods[request["method"]]
                 result = method(**request.get("params", {}))
                 response_queue.put(
                     {"request_id": request_id, "ok": True, "result": result}

@@ -27,6 +27,8 @@ class MailService:
         self.attachment_retention_hours = attachment_retention_hours
 
     def dispatch(self, method: str, params: dict[str, Any]) -> Any:
+        if method in {"calendar_list_events", "calendar_get_event"}:
+            return self.worker.call(method, params)
         if method == "mail_list_folders":
             return self.worker.call("list_folders")
         if method == "mail_search":

@@ -51,6 +51,21 @@ class LocalApiTests(unittest.TestCase):
         manifest = self.runtime.read_text(encoding="utf-8")
         self.assertNotIn("test-token", manifest)
 
+    def test_calendar_rpc_and_bridge_preserve_server_errors(self):
+        from mcp_bridge import LocalApiClient
+
+        client = LocalApiClient.__new__(LocalApiClient)
+        client.url = f"http://127.0.0.1:{self.port}/rpc"
+        client.token = "test-token"
+        result = client.call("calendar_list_events", {"start": "example"})
+        self.assertEqual(result["method"], "calendar_list_events")
+        self.assertEqual(result["params"], {"start": "example"})
+        def fail(method, params):
+            raise ValueError("event changed; query again")
+        self.server._server.dispatch = fail
+        with self.assertRaisesRegex(RuntimeError, "event changed"):
+            client.call("calendar_get_event", {"event_key": "old"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ from src.config_manager import ConfigManager
 from src.logger_config import setup_logging
 from src.models import SyncResult
 from src.storage import Storage
+from src.version import APP_VERSION
 
 
 RESULT_PREFIX = "OUTLOOKSYNC_RESULT="
@@ -70,11 +71,12 @@ def calendar_worker() -> int:
 def main() -> int:
     multiprocessing.freeze_support()
     parser = argparse.ArgumentParser(description="OutlookSync desktop task center")
+    parser.add_argument("--version", action="version", version=f"OutlookSync {APP_VERSION}")
     parser.add_argument("--desktop", action="store_true", help="run tray application")
     parser.add_argument(
         "--calendar-worker", action="store_true", help="run one calendar cycle"
     )
-    parser.add_argument("--mcp", action="store_true", help="run stdio mail MCP bridge")
+    parser.add_argument("--mcp", action="store_true", help="run stdio mail and calendar MCP bridge")
     parser.add_argument(
         "--self-test", action="store_true", help="verify packaged runtime imports"
     )
@@ -100,6 +102,7 @@ def main() -> int:
                 json.dumps(
                     {
                         "status": "ok",
+                        "version": APP_VERSION,
                         "python": sys.version.split()[0],
                         "qt": QtCore.qVersion(),
                         "credential_store": "portable-json",

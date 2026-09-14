@@ -3,6 +3,13 @@ from pathlib import Path
 
 
 class PackagingContractTests(unittest.TestCase):
+    def test_build_checks_packaged_runtime_and_excludes_foreign_icu(self):
+        build = Path("build.ps1").read_text(encoding="utf-8")
+        spec = Path("outlooksync.spec").read_text(encoding="utf-8")
+        self.assertIn('--self-test', build)
+        self.assertIn('entry[0].lower() == "icuuc.dll"', spec)
+        self.assertIn('"poppler" in entry[1].lower()', spec)
+
     def test_caldav_lazy_modules_are_declared_for_pyinstaller(self):
         spec = Path("outlooksync.spec").read_text(encoding="utf-8")
         for module in (

@@ -8,9 +8,10 @@ from typing import Any
 
 from src.app_paths import AppPaths
 from src.credential_store import CredentialStore
+from src.version import APP_VERSION
 
 
-SERVER_VERSION = "0.4.0"
+SERVER_VERSION = APP_VERSION
 
 
 def configure_stdio_utf8() -> None:
@@ -21,6 +22,33 @@ def configure_stdio_utf8() -> None:
 
 
 TOOLS = [
+    {
+        "name": "calendar_list_events",
+        "description": "Read default Outlook calendar occurrences overlapping a timezone-aware time range (maximum 366 days). All-day end dates are exclusive. Check incomplete and warnings; live pagination is not a snapshot.",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "start": {"type": "string", "format": "date-time"},
+                "end": {"type": "string", "format": "date-time"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
+                "cursor": {"type": "string"},
+            },
+            "required": ["start", "end"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "calendar_get_event",
+        "description": "Read one default Outlook calendar occurrence including body and attendees. Use event_key from calendar_list_events; query again if the event moved or was deleted.",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
+        "inputSchema": {
+            "type": "object",
+            "properties": {"event_key": {"type": "string"}},
+            "required": ["event_key"],
+            "additionalProperties": False,
+        },
+    },
     {
         "name": "mail_list_folders",
         "description": "List Outlook mail folders available to the local user.",
@@ -162,6 +190,13 @@ class LocalApiClient:
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
                 payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            try:
+                payload = json.loads(exc.read().decode("utf-8"))
+                message = payload.get("error", {}).get("message", "local API call failed")
+            except (ValueError, AttributeError):
+                message = f"local API returned HTTP {exc.code}"
+            raise RuntimeError(message) from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(
                 "OutlookSync desktop app is not running or cannot be reached"

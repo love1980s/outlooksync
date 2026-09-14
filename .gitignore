@@ -20,6 +20,8 @@ build-fixed/
 dist/
 dist-fixed/
 release/
+deployment-backups/
+deployment-staging/
 *.spec.local
 .pytest_cache/
 .coverage
