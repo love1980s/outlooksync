@@ -40,11 +40,6 @@ try {
     Copy-Item -LiteralPath $packagePath -Destination $stagePath -Recurse
 
     if (Test-Path -LiteralPath $installPath) {
-        $processes = Get-Process -Name "OutlookSync" -ErrorAction SilentlyContinue | Where-Object {
-            $_.Path -and $_.Path.StartsWith($installPath, [StringComparison]::OrdinalIgnoreCase)
-        }
-        foreach ($process in $processes) { Stop-Process -Id $process.Id -Force }
-
         New-Item -ItemType Directory -Force -Path $backupBase | Out-Null
         Copy-Item -LiteralPath $installPath -Destination $backupPath -Recurse
 
@@ -60,7 +55,21 @@ try {
         }
 
         if ([IO.Path]::GetFullPath($installPath) -ne $installPath) { throw "Install path changed unexpectedly." }
-        Remove-Item -LiteralPath $installPath -Recurse -Force
+        for ($attempt = 1; $attempt -le 5; $attempt++) {
+            $processes = Get-Process -Name "OutlookSync", "OutlookSyncMCP" -ErrorAction SilentlyContinue | Where-Object {
+                $_.Path -and $_.Path.StartsWith($installPath, [StringComparison]::OrdinalIgnoreCase)
+            }
+            foreach ($process in $processes) { Stop-Process -Id $process.Id -Force }
+            if ($processes) { Start-Sleep -Milliseconds 500 }
+            try {
+                Remove-Item -LiteralPath $installPath -Recurse -Force
+                break
+            }
+            catch {
+                if ($attempt -eq 5) { throw }
+                Start-Sleep -Milliseconds 500
+            }
+        }
     }
 
     Move-Item -LiteralPath $stagePath -Destination $installPath
