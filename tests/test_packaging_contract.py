@@ -36,6 +36,9 @@ class PackagingContractTests(unittest.TestCase):
         self.assertIn("Compress-Archive", build)
         self.assertIn("ZIP_SHA256", build)
         self.assertIn('Join-Path $dataRoot "README.txt"', build)
+        self.assertIn('"integrations\\outlooksync-agent"', build)
+        self.assertIn('"catalog\\tools.yaml"', build)
+        self.assertTrue(Path("deploy-portable.ps1").is_file())
         self.assertNotIn('Join-Path $dataRoot "config.yaml"', build)
         self.assertIn("assets/outlooksync.ico", spec)
 

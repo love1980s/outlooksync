@@ -43,7 +43,7 @@ args = ["--mcp"]
 移动整个便携目录后，需要同步修改 Agent 配置中的 `OutlookSyncMCP.exe`
 绝对路径。
 
-## 默认日历读取（0.4.2）
+## 默认日历读取（0.5.0）
 
 日历工具只读当前配置 Profile 的默认 Outlook 日历，直接读取 Outlook，
 不依赖 Google 同步结果，不需要新增配置或数据库迁移。
@@ -76,3 +76,14 @@ event_key 是带版本的定位数据，不是授权凭证；其他日历或非�
 
 升级时同时更新托盘程序和 MCP Bridge，保留原 data 目录与旧发布包。
 重启托盘程序及客户端 MCP 连接后重新执行 tools/list，应列出 9 个工具。
+
+## 多 Agent 统一接入（0.5.0）
+
+OutlookSync 在 `%LOCALAPPDATA%\OutlookSync\service.json` 发布当前唯一活动实例的
+版本、端口、程序目录和数据目录。该文件不含 token；认证信息仍只在活动实例的
+`data/credentials.json`。`GET /health` 返回版本与工具数，`GET /capabilities`
+返回与 MCP `tools/list` 相同的 9 个工具契约。
+
+支持 MCP 的 Agent 使用 `OutlookSyncMCP.exe --mcp`。豆包工作等客户端使用发布包
+`integrations/outlooksync-agent` 中的统一 Skill 与 Python CLI。先运行安装器的
+`-WhatIf`，确认目标后再执行；详细参数见脚本帮助和模板。

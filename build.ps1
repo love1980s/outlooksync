@@ -75,7 +75,11 @@ Copy-Item (
 ) (Join-Path $packageRoot "config.example.yaml") -Force
 Copy-Item (Join-Path $projectRoot "README.md") $packageRoot -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "documentation") | Out-Null
-Copy-Item (Join-Path $projectRoot "documentation\mcp_setup.md") (Join-Path $packageRoot "documentation") -Force
+Copy-Item (Join-Path $projectRoot "documentation\*") (Join-Path $packageRoot "documentation") -Recurse -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "integrations") | Out-Null
+Copy-Item (Join-Path $projectRoot "integrations\outlooksync-agent") (Join-Path $packageRoot "integrations") -Recurse -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "catalog") | Out-Null
+Copy-Item (Join-Path $projectRoot "catalog\tools.yaml") (Join-Path $packageRoot "catalog") -Force
 
 if (Test-Path -LiteralPath $zipPath) {
     Remove-Item -LiteralPath $zipPath -Force

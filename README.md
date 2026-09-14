@@ -9,12 +9,14 @@ OutlookSync 是 Windows 本地任务栏应用，用于：
 
 应用不包含 AI 模型，也不提供邮件发送或永久删除工具。
 
-## v0.4.4 便携版
+## v0.5.0 便携版
 
 - 解压 ZIP 后直接运行，无需安装。
 - 窗口标题和托盘显示版本号；状态页显示程序目录、数据目录。
 - 缺少 CalDAV 凭据时直接显示中文设置提示。
 - 托盘“打开面板”恢复最小化窗口，并将屏幕外窗口移回可见区域。
+- 每个 Windows 用户只运行一个 OutlookSync 服务，所有本机 Agent 自动连接同一实例。
+- 内置统一 MCP 契约、CLI 和 Outlook Skill，支持 Codex、豆包工作和 Antigravity。
 - 设置页分别提供 Outlook、Google Calendar 和软件配置。
 - 保存前可测试 Outlook、刷新 Google 日历并校验必填项。
 - 邮件 MCP 使用 UTF-8 stdio，支持中文文件夹和中文查询。
