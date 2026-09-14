@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from mcp_bridge import SERVER_VERSION, TOOLS, configure_stdio_utf8
+from src.tool_contract import API_PROTOCOL_VERSION, capabilities
 
 
 class McpContractTests(unittest.TestCase):
@@ -31,6 +32,13 @@ class McpContractTests(unittest.TestCase):
     def test_every_tool_has_json_schema(self):
         for tool in TOOLS:
             self.assertEqual(tool["inputSchema"]["type"], "object")
+            self.assertIn("annotations", tool)
+
+    def test_capabilities_are_the_same_contract(self):
+        contract = capabilities()
+        self.assertEqual(contract["api_protocol"], API_PROTOCOL_VERSION)
+        self.assertEqual(contract["tool_count"], 9)
+        self.assertEqual(contract["tools"], TOOLS)
 
     def test_server_version_matches_portable_release(self):
         from src.version import APP_VERSION

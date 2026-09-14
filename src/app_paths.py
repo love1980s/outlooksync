@@ -54,6 +54,19 @@ class AppPaths:
         return self.root / "desktop.lock"
 
     @property
+    def user_state_dir(self) -> Path:
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        return (Path(local_app_data) / "OutlookSync") if local_app_data else (self.root / ".user-state")
+
+    @property
+    def service_file(self) -> Path:
+        return self.user_state_dir / "service.json"
+
+    @property
+    def service_lock_file(self) -> Path:
+        return self.user_state_dir / "service.lock"
+
+    @property
     def credentials_file(self) -> Path:
         return self.root / "credentials.json"
 

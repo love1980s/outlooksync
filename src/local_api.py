@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import hmac
 import json
+import os
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+from .tool_contract import API_PROTOCOL_VERSION, capabilities
+from .version import APP_VERSION
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -29,13 +34,24 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        if self.path != "/health":
+        if self.path not in {"/health", "/capabilities"}:
             self._send(404, {"error": "not found"})
             return
         if not self._authorized():
             self._send(401, {"error": "unauthorized"})
             return
-        self._send(200, {"status": "ok"})
+        if self.path == "/capabilities":
+            self._send(200, self.server.capabilities)
+        else:
+            self._send(
+                200,
+                {
+                    "status": "ok",
+                    "app_version": APP_VERSION,
+                    "api_protocol": API_PROTOCOL_VERSION,
+                    "tool_count": self.server.capabilities["tool_count"],
+                },
+            )
 
     def do_POST(self) -> None:
         if self.path != "/rpc":
@@ -66,10 +82,17 @@ class LocalApiServer:
         dispatch,
         api_token: str,
         runtime_file: str | Path,
+        service_file: str | Path | None = None,
+        source_root: str | Path | None = None,
+        data_root: str | Path | None = None,
     ) -> None:
         self.dispatch = dispatch
         self.api_token = api_token
         self.runtime_file = Path(runtime_file)
+        self.service_file = Path(service_file) if service_file else None
+        self.source_root = Path(source_root).resolve() if source_root else self.runtime_file.parent.parent.resolve()
+        self.data_root = Path(data_root).resolve() if data_root else self.runtime_file.parent.resolve()
+        self.capabilities = capabilities()
         self._server: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -83,6 +106,7 @@ class LocalApiServer:
         server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         server.dispatch = self.dispatch
         server.api_token = self.api_token
+        server.capabilities = self.capabilities
         self._server = server
         self._thread = threading.Thread(
             target=server.serve_forever,
@@ -102,11 +126,31 @@ class LocalApiServer:
             ),
             encoding="utf-8",
         )
+        if self.service_file:
+            self.service_file.parent.mkdir(parents=True, exist_ok=True)
+            self.service_file.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "app_version": APP_VERSION,
+                        "api_protocol": API_PROTOCOL_VERSION,
+                        "host": "127.0.0.1",
+                        "port": server.server_port,
+                        "pid": os.getpid(),
+                        "started_at": datetime.now(timezone.utc).isoformat(),
+                        "source_dir": str(self.source_root),
+                        "data_dir": str(self.data_root),
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
         return server.server_port
 
     def stop(self) -> None:
         if self._server is None:
             return
+        stopped_port = self._server.server_port
         self._server.shutdown()
         self._server.server_close()
         if self._thread:
@@ -116,3 +160,10 @@ class LocalApiServer:
             self.runtime_file.unlink(missing_ok=True)
         except OSError:
             pass
+        if self.service_file:
+            try:
+                current = json.loads(self.service_file.read_text(encoding="utf-8"))
+                if int(current.get("port", -1)) == stopped_port:
+                    self.service_file.unlink(missing_ok=True)
+            except (OSError, ValueError, TypeError):
+                pass

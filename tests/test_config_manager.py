@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import yaml
@@ -10,6 +11,15 @@ from src.credential_store import CredentialStore
 
 
 class ConfigManagerTests(unittest.TestCase):
+    def test_user_service_paths_are_shared_across_portable_copies(self):
+        with tempfile.TemporaryDirectory() as temp:
+            local = Path(temp) / "local"
+            with patch.dict("os.environ", {"LOCALAPPDATA": str(local)}):
+                first = AppPaths(Path(temp) / "one" / "data", Path(temp) / "one")
+                second = AppPaths(Path(temp) / "two" / "data", Path(temp) / "two")
+                self.assertEqual(first.service_file, second.service_file)
+                self.assertEqual(first.service_lock_file, second.service_lock_file)
+
     def test_old_config_gets_default_history_retention(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

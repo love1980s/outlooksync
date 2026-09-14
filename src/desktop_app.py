@@ -684,10 +684,21 @@ def run_desktop() -> int:
         QMessageBox.critical(None, "OutlookSync", "当前桌面不支持系统托盘。")
         return 1
 
-    lock = QLockFile(str(paths.lock_file))
+    paths.user_state_dir.mkdir(parents=True, exist_ok=True)
+    lock = QLockFile(str(paths.service_lock_file))
     lock.setStaleLockTime(30_000)
     if not lock.tryLock(100):
-        QMessageBox.information(None, "OutlookSync", "OutlookSync 已经在运行。")
+        detail = ""
+        try:
+            active = json.loads(paths.service_file.read_text(encoding="utf-8"))
+            detail = (
+                f"\n\n版本：{active.get('app_version', '未知')}"
+                f"\n程序目录：{active.get('source_dir', '未知')}"
+                f"\n数据目录：{active.get('data_dir', '未知')}"
+            )
+        except (OSError, ValueError):
+            pass
+        QMessageBox.information(None, "OutlookSync", "当前 Windows 用户已有 OutlookSync 在运行。" + detail)
         return 0
 
     storage = Storage(
@@ -705,6 +716,9 @@ def run_desktop() -> int:
         mail_service.dispatch,
         credentials.get_or_create_api_token(),
         paths.runtime_file,
+        service_file=paths.service_file,
+        source_root=paths.source_root,
+        data_root=paths.root,
     )
     api.start()
     window = MainWindow(paths, config_manager, storage, mail_service)
