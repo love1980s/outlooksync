@@ -74,6 +74,7 @@ Copy-Item (
     Join-Path $projectRoot "config\config.example.yaml"
 ) (Join-Path $packageRoot "config.example.yaml") -Force
 Copy-Item (Join-Path $projectRoot "README.md") $packageRoot -Force
+Copy-Item (Join-Path $projectRoot "deploy-portable.ps1") $packageRoot -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "documentation") | Out-Null
 Copy-Item (Join-Path $projectRoot "documentation\*") (Join-Path $packageRoot "documentation") -Recurse -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "integrations") | Out-Null

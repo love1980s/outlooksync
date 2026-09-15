@@ -39,6 +39,7 @@ class PackagingContractTests(unittest.TestCase):
         self.assertIn('"integrations\\outlooksync-agent"', build)
         self.assertIn('"catalog\\tools.yaml"', build)
         self.assertTrue(Path("deploy-portable.ps1").is_file())
+        self.assertIn('"deploy-portable.ps1"', build)
         self.assertNotIn('Join-Path $dataRoot "config.yaml"', build)
         self.assertIn("assets/outlooksync.ico", spec)
 
