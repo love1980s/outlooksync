@@ -10,6 +10,8 @@ from uuid import uuid4
 
 import win32com.client
 
+from .com_resilience import is_recoverable_com_error
+
 
 MAIL_ITEM_CLASS = 43
 FOLDER_INBOX = 6
@@ -182,7 +184,9 @@ class OutlookMailAdapter:
                 matches.append(self._metadata(item, folder))
                 if len(matches) >= wanted_end:
                     break
-            except Exception:
+            except Exception as exc:
+                if is_recoverable_com_error(exc):
+                    raise
                 continue
 
         page = matches[cursor : cursor + limit]

@@ -81,6 +81,18 @@ def test_scan_limit_and_item_failure(monkeypatch):
     assert len(result["events"]) == 1
 
 
+def test_rpc_item_failure_is_not_downgraded_to_warning():
+    class BrokenAppointment:
+        @property
+        def Class(self):
+            error = RuntimeError(-2147023174, "RPC server unavailable")
+            error.hresult = -2147023174
+            raise error
+
+    with pytest.raises(RuntimeError, match="RPC server unavailable"):
+        query(adapter([BrokenAppointment()]))
+
+
 def test_query_failure_is_error():
     reader = adapter([])
     reader.calendar.Items.Restrict.side_effect = RuntimeError("offline")

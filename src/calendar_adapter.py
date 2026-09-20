@@ -8,6 +8,8 @@ from itertools import islice
 
 import win32com.client
 
+from .com_resilience import is_recoverable_com_error
+
 UTC = timezone.utc
 MAX_SCAN = 10_000
 
@@ -121,7 +123,9 @@ class CalendarAdapter:
                 event = self._summary(item)
                 if _time(event["start"]) < end_dt and _time(event["end"]) > start_dt:
                     events.append(event)
-            except Exception:
+            except Exception as exc:
+                if is_recoverable_com_error(exc):
+                    raise
                 warnings.append("appointment_unreadable")
         if scanned == MAX_SCAN:
             warnings.append("scan_limit_reached; narrow the query range")

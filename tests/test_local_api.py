@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.local_api import LocalApiServer
+from src.version import APP_VERSION
 
 
 class LocalApiTests(unittest.TestCase):
@@ -61,7 +62,7 @@ class LocalApiTests(unittest.TestCase):
         self.assertNotIn("test-token", manifest)
         service = json.loads(self.service_file.read_text(encoding="utf-8"))
         self.assertNotIn("test-token", json.dumps(service))
-        self.assertEqual(service["app_version"], "0.5.0")
+        self.assertEqual(service["app_version"], APP_VERSION)
         self.assertEqual(service["api_protocol"], 2)
         self.assertEqual(service["port"], self.port)
 
@@ -70,7 +71,7 @@ class LocalApiTests(unittest.TestCase):
             health = json.loads(response.read())
         with urllib.request.urlopen(self._get("/capabilities", "test-token"), timeout=5) as response:
             contract = json.loads(response.read())
-        self.assertEqual(health["app_version"], "0.5.0")
+        self.assertEqual(health["app_version"], APP_VERSION)
         self.assertEqual(health["api_protocol"], 2)
         self.assertEqual(health["tool_count"], 9)
         self.assertEqual(contract["tool_count"], 9)

@@ -5,7 +5,7 @@ tools:
     name: OutlookSync
     owner: local-user
     purpose: Read Outlook mail and the default calendar, export requested attachments, and create reviewable mailbox action batches.
-    version: 0.5.0
+    version: 0.5.1
     repository: https://github.com/love1980s/outlooksync
     transports:
       - mcp-stdio
@@ -23,11 +23,11 @@ tools:
     documentation:
       setup: documentation/mcp_setup.md
       architecture: documentation/technical_architecture.md
-      release: documentation/multi_agent_release_0.5.0.md
+      release: documentation/com_recovery_release_0.5.1.md
     verification:
       status: passed
-      tested_at: 2026-09-14
-      tests: 74 automated tests; packaged runtime self-test; live MCP calendar list and detail verification
+      tested_at: 2026-09-20
+      tests: 83 automated tests; packaged runtime self-test; stale COM/RPC recovery verification
     forbidden_content:
       - api-tokens
       - passwords

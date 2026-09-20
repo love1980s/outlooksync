@@ -87,3 +87,9 @@ OutlookSync 在 `%LOCALAPPDATA%\OutlookSync\service.json` 发布当前唯一活�
 支持 MCP 的 Agent 使用 `OutlookSyncMCP.exe --mcp`。豆包工作等客户端使用发布包
 `integrations/outlooksync-agent` 中的统一 Skill 与 Python CLI。先运行安装器的
 `-WhatIf`，确认目标后再执行；详细参数见脚本帮助和模板。
+
+## Outlook COM 自动恢复（0.5.1）
+
+邮件与日历 RPC 共用一个独立的单线程 COM 工作进程，HTTP 请求线程不直接访问 Outlook COM 对象。Outlook 长时间运行、系统休眠恢复、Outlook 更新或 MAPI 重连后，缓存的 COM 代理可能返回 `0x800706BA`、`0x800706BE`、`RPC_E_DISCONNECTED` 或 `CO_E_OBJNOTCONNECTED`。
+
+从 0.5.1 开始，安全的只读 RPC 遇到这些错误时会终止旧工作进程，在新的 COM apartment 中重新连接 Outlook，并自动重试一次。邮箱写操作和附件导出不自动重试，避免部分成功后产生重复修改或重复文件。同步进程仍保持原有独立执行路径。
