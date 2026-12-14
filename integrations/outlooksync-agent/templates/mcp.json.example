@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "outlooksync-remote": {
+      "url": "https://your-host.tailnet.ts.net/mcp",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_AGENT_TOKEN"
+      }
+    },
+    "outlooksync-local": {
+      "command": "C:\\path\\to\\OutlookSyncMCP.exe",
+      "args": ["--mcp"]
+    }
+  }
+}

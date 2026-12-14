@@ -1,0 +1,9 @@
+# 1. Remote Streamable HTTP MCP (Tailscale, recommended for other devices)
+[mcp_servers.outlooksync]
+url = "https://your-host.tailnet.ts.net/mcp"
+http_headers = { "Authorization" = "Bearer REPLACE_WITH_AGENT_TOKEN" }
+
+# 2. Local stdio MCP (Windows host only)
+# [mcp_servers.outlooksync]
+# command = "C:\\path\\to\\OutlookSyncMCP.exe"
+# args = ["--mcp"]

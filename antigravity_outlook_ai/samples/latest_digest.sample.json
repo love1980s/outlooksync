@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-07-28T18:00:00",
+  "mode": "morning",
+  "headline": "示例项目存在一项待确认事项。",
+  "needs_action": [
+    {
+      "title": "确认示例结算口径",
+      "summary": "发件人请求确认结算信息。",
+      "status": "待处理",
+      "owner": "需确认",
+      "deadline": "需确认",
+      "confidence": "medium",
+      "evidence_message_keys": ["sample-message-key"],
+      "web_link": null
+    }
+  ],
+  "waiting_or_risks": [],
+  "project_updates": [],
+  "low_priority_summary": [],
+  "coverage": {
+    "matched": 1,
+    "read_in_depth": 1,
+    "partial": false,
+    "warnings": []
+  }
+}

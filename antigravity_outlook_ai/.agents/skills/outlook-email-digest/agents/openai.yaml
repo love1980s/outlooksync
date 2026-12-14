@@ -1,0 +1,4 @@
+interface:
+  display_name: "Outlook AI Digest & Tags"
+  short_description: "Summarize recent Outlook mail and safely propose tags"
+  default_prompt: "Use $outlook-email-digest to summarize my last three days of Outlook mail and propose tags without changing the mailbox."

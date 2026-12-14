@@ -1,0 +1,7 @@
+pywin32>=306,<313
+caldav>=1.3,<4
+icalendar>=5,<8
+PyYAML>=6,<7
+pytz>=2024,<2027
+python-dateutil>=2.8,<3
+PySide6>=6.8,<7

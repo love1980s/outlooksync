@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "read_scope": {
+    "include_default_inbox_tree": true,
+    "include_sent_items_context": true,
+    "custom_folder_paths": [
+      ["桂总周例会"],
+      ["Meeting_Invite"],
+      ["Meeting_Output"],
+      ["Meeting_Resource"],
+      ["差旅/公务卡/发票"],
+      ["发票"],
+      ["设备数据月报"]
+    ]
+  },
+  "tag_write_scope": {
+    "include_default_inbox_tree": true,
+    "custom_folder_paths": [
+      ["桂总周例会"],
+      ["Meeting_Invite"],
+      ["Meeting_Output"],
+      ["Meeting_Resource"],
+      ["差旅/公务卡/发票"],
+      ["发票"],
+      ["设备数据月报"]
+    ]
+  },
+  "excluded_default_folders": [
+    "Drafts",
+    "Outbox",
+    "Deleted Items",
+    "Junk Email",
+    "Sync Issues",
+    "RSS Feeds"
+  ]
+}

@@ -1,0 +1,41 @@
+schema_version: 1
+generated_from: repository
+tools:
+  - id: outlooksync
+    name: OutlookSync
+    owner: local-user
+    purpose: Read Outlook mail and the default calendar, export and download requested attachments, and create reviewable mailbox action batches.
+    version: 0.6.0
+    repository: https://github.com/love1980s/outlooksync
+    transports:
+      - mcp-stdio
+      - mcp-streamable-http
+      - local-cli
+      - remote-cli
+      - tailscale-serve
+      - authenticated-loopback-http
+    agents:
+      - Codex
+      - Doubao Work
+      - Antigravity
+    data_classification: local-sensitive-mail-and-calendar
+    permission_boundary: Reads are immediate; attachment export requires an explicit request; mailbox changes require OutlookSync tray or admin web approval.
+    tool_count: 9
+    health_check: outlook_client.py health
+    capabilities_check: outlook_client.py capabilities
+    documentation:
+      setup: documentation/mcp_setup.md
+      architecture: documentation/technical_architecture.md
+      release: documentation/remote_mcp_release_0.6.0.md
+    verification:
+      status: passed
+      tested_at: 2026-09-20
+      tests: automated tests; packaged runtime self-test; remote MCP & admin console verification
+    forbidden_content:
+      - api-tokens
+      - passwords
+      - credential-files
+      - mail-bodies
+      - attachments
+      - calendar-content
+      - sensitive-runtime-logs
