@@ -121,10 +121,12 @@ def ensure_master_category(namespace: Any, name: str) -> None:
         raise ValueError(f"Unsupported category: {name}")
     categories = namespace.Categories
     try:
-        categories.Item(name)
-        return
+        existing = categories.Item(name)
+        if existing is not None:
+            return
     except Exception:
-        categories.Add(name, SYSTEM_CATEGORY_COLORS[name])
+        pass
+    categories.Add(name, SYSTEM_CATEGORY_COLORS[name])
 
 
 def write_json(path: Path, value: Any) -> None:

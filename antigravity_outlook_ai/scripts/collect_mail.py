@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -46,10 +48,11 @@ def local_datetime(value: Any) -> datetime:
     )
 
 
-def analysis_window(days: int, now: datetime) -> tuple[datetime, datetime]:
-    return (now - timedelta(days=days)).replace(microsecond=0), now.replace(
-        microsecond=0
-    )
+def analysis_window(
+    days: int, now: datetime, *, hours: int = 0
+) -> tuple[datetime, datetime]:
+    delta = timedelta(hours=hours) if hours > 0 else timedelta(days=days)
+    return (now - delta).replace(microsecond=0), now.replace(microsecond=0)
 
 
 def internet_message_id(item: Any) -> str:
@@ -72,11 +75,236 @@ def sender_email(item: Any) -> str:
         return value
 
 
+TOPIC_PREFIX_RE = re.compile(
+    r"^(?:re|fw|fwd|回复|答复|转发)\s*[:：]\s*",
+    re.IGNORECASE,
+)
+INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\u034f\u2007\ufeff]+")
+SAFELINK_RE = re.compile(
+    r"<?https?://[^\s>]*safelinks\.protection\.outlook\.com[^\s>]*>?",
+    re.IGNORECASE,
+)
+MAILTO_RE = re.compile(r"<mailto:[^>]+>", re.IGNORECASE)
+LONG_URL_RE = re.compile(r"<?https?://[^\s>]{80,}>?", re.IGNORECASE)
+QUOTE_DIVIDER_RE = re.compile(
+    r"(?:^_{10,}\s*$|^(?:发件人|From)\s*[:：]\s*.+\n(?:发送时间|Sent)\s*[:：])",
+    re.MULTILINE,
+)
+
+
+def normalize_topic(subject_or_topic: str) -> str:
+    text = str(subject_or_topic or "").strip()
+    while True:
+        updated = TOPIC_PREFIX_RE.sub("", text, count=1).strip()
+        if updated == text:
+            break
+        text = updated
+    return text.casefold()
+
+
+def has_ai_category(categories: Iterable[str]) -> bool:
+    return any(
+        str(category or "").strip().casefold().startswith("ai - ")
+        for category in categories
+    )
+
+
 def clean_body(value: Any, limit: int) -> tuple[str, bool]:
     body = str(value or "").replace("\x00", "").strip()
     if len(body) <= limit:
         return body, False
     return body[:limit], True
+
+
+def clean_compact_body(value: Any, limit: int = 1500) -> tuple[str, bool]:
+    text = str(value or "").replace("\x00", "")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = INVISIBLE_CHARS_RE.sub("", text)
+    text = SAFELINK_RE.sub("[link]", text)
+    text = MAILTO_RE.sub("", text)
+    text = LONG_URL_RE.sub("[url]", text)
+
+    match = QUOTE_DIVIDER_RE.search(text)
+    if match:
+        head = text[: match.start()].strip()
+        if len(re.sub(r"\s+", "", head)) >= 200:
+            text = f"{head}\n...[quoted history omitted]"
+
+    lines = [line.rstrip() for line in text.split("\n")]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    if len(text) <= limit:
+        return text, False
+    return text[:limit], True
+
+
+def load_processed_keys(state_path: Path | None) -> set[str]:
+    if state_path is None or not state_path.is_file():
+        return set()
+    try:
+        data = json.loads(state_path.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return set()
+    if not isinstance(data, dict):
+        return set()
+    raw_keys = data.get("processed_keys")
+    if isinstance(raw_keys, dict):
+        return {str(key) for key in raw_keys if key}
+    if isinstance(raw_keys, list):
+        return {str(key) for key in raw_keys if key}
+    return set()
+
+
+def _compact_message_entry(
+    idx: int,
+    message: dict[str, Any],
+    *,
+    role: str,
+    body_limit: int,
+) -> dict[str, Any]:
+    body, body_truncated = clean_compact_body(message.get("body", ""), body_limit)
+    return {
+        "idx": idx,
+        "role": role,
+        "source_folder": message.get("source_folder", ""),
+        "context_role": message.get("context_role", "mailbox"),
+        "tag_writable": bool(message.get("tag_writable", False)),
+        "subject": message.get("subject", ""),
+        "sender_name": message.get("sender_name", ""),
+        "sender_email": message.get("sender_email", ""),
+        "to": message.get("to", ""),
+        "cc": message.get("cc", ""),
+        "received_at": message.get("received_at"),
+        "sent_at": message.get("sent_at"),
+        "unread": bool(message.get("unread", False)),
+        "importance": int(message.get("importance", 1)),
+        "categories": list(message.get("categories", [])),
+        "conversation_topic": message.get("conversation_topic", ""),
+        "body": body,
+        "body_truncated": body_truncated,
+    }
+
+
+def build_compact_payload(
+    mail_input: dict[str, Any],
+    *,
+    incremental: bool,
+    force: bool,
+    processed_keys: set[str],
+    compact_body_chars: int = 1500,
+) -> dict[str, Any]:
+    messages = list(mail_input.get("messages", []))
+    candidate_indices: set[int] = set()
+    active_topics: set[str] = set()
+
+    for idx, message in enumerate(messages):
+        is_candidate = (
+            message.get("tag_writable") is True
+            and message.get("unread") is True
+            and not has_ai_category(message.get("categories", []))
+            and (force or message.get("message_key") not in processed_keys)
+        )
+        if is_candidate:
+            candidate_indices.add(idx)
+            topic = normalize_topic(
+                str(message.get("conversation_topic") or message.get("subject") or "")
+            )
+            if topic:
+                active_topics.add(topic)
+
+    compact_messages: list[dict[str, Any]] = []
+    existing_ai_tagged: list[dict[str, Any]] = []
+    omitted_other = 0
+    thread_context_count = 0
+
+    if incremental:
+        status = "HAS_NEW_MAIL" if candidate_indices else "NO_NEW_MAIL"
+        for idx, message in enumerate(messages):
+            if idx in candidate_indices:
+                compact_messages.append(
+                    _compact_message_entry(
+                        idx,
+                        message,
+                        role="new_candidate",
+                        body_limit=compact_body_chars,
+                    )
+                )
+                continue
+
+            topic = normalize_topic(
+                str(message.get("conversation_topic") or message.get("subject") or "")
+            )
+            if topic and topic in active_topics:
+                thread_context_count += 1
+                ctx_limit = (
+                    600
+                    if message.get("context_role") == "sent_context"
+                    else 300
+                )
+                compact_messages.append(
+                    _compact_message_entry(
+                        idx,
+                        message,
+                        role="thread_context",
+                        body_limit=ctx_limit,
+                    )
+                )
+                continue
+
+            if has_ai_category(message.get("categories", [])):
+                existing_ai_tagged.append(
+                    {
+                        "idx": idx,
+                        "categories": list(message.get("categories", [])),
+                        "subject": message.get("subject", ""),
+                    }
+                )
+            else:
+                omitted_other += 1
+    else:
+        status = "FULL_RUN"
+        for idx, message in enumerate(messages):
+            is_low_signal = (
+                (
+                    not bool(message.get("unread", False))
+                    and message.get("context_role") == "mailbox"
+                )
+                or has_ai_category(message.get("categories", []))
+            )
+            limit = min(compact_body_chars, 400) if is_low_signal else compact_body_chars
+            compact_messages.append(
+                _compact_message_entry(
+                    idx,
+                    message,
+                    role=str(message.get("context_role", "mailbox")),
+                    body_limit=limit,
+                )
+            )
+
+    coverage = mail_input.get("coverage", {})
+    return {
+        "schema_version": 1,
+        "status": status,
+        "incremental": incremental,
+        "generated_at": mail_input.get("generated_at"),
+        "window": mail_input.get("window", {}),
+        "coverage_summary": {
+            "folders_scanned": len(coverage.get("folders", [])),
+            "scanned": coverage.get("scanned", 0),
+            "matched": coverage.get("matched", len(messages)),
+            "skipped": coverage.get("skipped", 0),
+            "partial": coverage.get("partial", False),
+            "warnings": coverage.get("warnings", []),
+        },
+        "counts": {
+            "total_matched": len(messages),
+            "new_candidates": len(candidate_indices),
+            "thread_context": thread_context_count,
+            "existing_ai_tagged": len(existing_ai_tagged),
+            "omitted_other": omitted_other,
+        },
+        "messages": compact_messages,
+        "existing_ai_tagged": existing_ai_tagged,
+    }
 
 
 def iter_subfolders(folder: Any, path: str) -> Iterable[tuple[Any, str]]:
@@ -293,6 +521,7 @@ def collect_folder(
 def collect_messages(
     *,
     days: int,
+    hours: int = 0,
     scope_path: Path,
     max_scan_per_folder: int,
     max_messages: int,
@@ -300,7 +529,7 @@ def collect_messages(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     current = now or datetime.now()
-    start, end = analysis_window(days, current)
+    start, end = analysis_window(days, current, hours=hours)
     scope = load_scope(scope_path)
     outlook = win32com.client.Dispatch("Outlook.Application")
     namespace = outlook.GetNamespace("MAPI")
@@ -381,8 +610,14 @@ def parse_args() -> argparse.Namespace:
         )
     )
     parser.add_argument("--days", type=int, default=3)
+    parser.add_argument("--hours", type=int, default=0)
     parser.add_argument("--scope", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--compact-output", type=Path)
+    parser.add_argument("--compact-body-chars", type=int, default=1500)
+    parser.add_argument("--state-file", type=Path)
+    parser.add_argument("--incremental", action="store_true")
+    parser.add_argument("--force", action="store_true")
     parser.add_argument("--max-scan-per-folder", type=int, default=1000)
     parser.add_argument("--max-messages", type=int, default=500)
     parser.add_argument("--max-body-chars", type=int, default=6000)
@@ -394,6 +629,7 @@ def main() -> int:
     try:
         result = collect_messages(
             days=max(1, args.days),
+            hours=max(0, args.hours),
             scope_path=args.scope,
             max_scan_per_folder=max(1, args.max_scan_per_folder),
             max_messages=max(1, args.max_messages),
@@ -408,6 +644,26 @@ def main() -> int:
         f"Wrote {result['coverage']['matched']} unique messages from "
         f"{len(result['coverage']['folders'])} folders to {args.output}"
     )
+    if args.compact_output is not None:
+        processed_keys = load_processed_keys(args.state_file)
+        compact = build_compact_payload(
+            result,
+            incremental=args.incremental,
+            force=args.force,
+            processed_keys=processed_keys,
+            compact_body_chars=max(300, args.compact_body_chars),
+        )
+        write_json(args.compact_output, compact)
+        counts = compact["counts"]
+        print(
+            f"Wrote compact payload ({len(compact['messages'])} messages) to "
+            f"{args.compact_output}"
+        )
+        print(
+            f"STATUS: {compact['status']} "
+            f"(matched={counts['total_matched']}, "
+            f"new_candidates={counts['new_candidates']})"
+        )
     if result["coverage"]["warnings"]:
         print(f"Warnings: {len(result['coverage']['warnings'])}")
     return 0

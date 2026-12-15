@@ -1,5 +1,6 @@
 param(
-    [switch]$RequireTagPlan
+    [switch]$RequireTagPlan,
+    [switch]$SkipMarkdown
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,7 +14,12 @@ $tagPlan = Join-Path $projectRoot "tag_plan.json"
 $validator = Join-Path $PSScriptRoot "validate_result.py"
 $python = Get-OutlookAiPython
 
-foreach ($path in @($digestMarkdown, $digestJson, $statePatch)) {
+$required = @($digestJson, $statePatch)
+if (-not $SkipMarkdown) {
+    $required = @($digestMarkdown) + $required
+}
+
+foreach ($path in $required) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw "Required output is missing: $path"
     }
